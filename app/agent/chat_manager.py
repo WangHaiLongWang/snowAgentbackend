@@ -12,6 +12,8 @@ class ChatManager:
         self.llm = self._init_llm()
         # 构建滑雪教练prompt
         self.prompt = self._build_ski_coach_prompt()
+        # 构建对话链
+        self.chain = self._build_chain()
     
     def _init_llm(self):
         """
@@ -60,6 +62,30 @@ class ChatManager:
         
         return prompt
     
+    def _build_chain(self):
+        """
+        构建对话链
+        
+        Returns:
+            chain: 对话链
+        """
+        llm = self._get_llm()
+        if not llm:
+            return None
+        
+        chain = (
+            RunnablePassthrough()
+            | self.prompt
+            | llm
+            | StrOutputParser()
+        )
+        
+        # 如果agent_memory有create_runnable_with_history方法，使用它
+        if hasattr(self.agent_memory, 'create_runnable_with_history'):
+            return self.agent_memory.create_runnable_with_history(chain)
+        
+        return chain
+    
     def handle_message(self, message, user_id):
         """
         处理用户消息
@@ -71,27 +97,14 @@ class ChatManager:
         Returns:
             response: 助手回复
         """
-        # 获取用户的对话记忆
-        memory = self.agent_memory.get_memory(user_id)
-        
         # 检查LLM是否可用
         llm = self._get_llm()
         if not llm:
             # 如果LLM不可用，返回错误消息
             response = "抱歉，我暂时无法处理您的请求。请检查模型配置并稍后再试。"
         else:
-            # 构建对话链
-            chain = (
-                RunnablePassthrough.assign(
-                    chat_history=lambda _: memory.chat_memory.messages
-                )
-                | self.prompt
-                | llm
-                | StrOutputParser()
-            )
-            
             # 生成回复
-            response = self._generate_response(chain, message)
+            response = self._generate_response(message, user_id)
         
         # 保存对话到记忆
         self.agent_memory.add_message(user_id, "user", message)
@@ -150,20 +163,58 @@ class ChatManager:
         
         return self.llm
     
-    def _generate_response(self, chain, message):
+    def _generate_response(self, message, user_id):
         """
         生成回复
         
         Args:
-            chain: 对话链
             message: 用户消息
+            user_id: 用户ID
             
         Returns:
             response: 助手回复
         """
         try:
-            # 使用真实的LLM生成回复
-            response = chain.invoke({"input": message})
+            # 检查是否使用RunnableWithMessageHistory
+            if hasattr(self.agent_memory, 'create_runnable_with_history') and self.chain:
+                # 使用带消息历史的链
+                response = self.chain.invoke(
+                    {"input": message},
+                    config={"configurable": {"session_id": user_id}}
+                )
+            else:
+                # 兼容旧的实现
+                if hasattr(self.agent_memory, 'get_memory'):
+                    # 使用旧的get_memory方法
+                    memory = self.agent_memory.get_memory(user_id)
+                    # 构建临时链
+                    chain = (
+                        RunnablePassthrough.assign(
+                            chat_history=lambda _: memory.chat_memory.messages
+                        )
+                        | self.prompt
+                        | self._get_llm()
+                        | StrOutputParser()
+                    )
+                    response = chain.invoke({"input": message})
+                elif hasattr(self.agent_memory, 'get_session_history'):
+                    # 使用新的get_session_history方法
+                    session_history = self.agent_memory.get_session_history(user_id)
+                    # 构建临时链
+                    chain = (
+                        RunnablePassthrough.assign(
+                            chat_history=lambda _: session_history.messages
+                        )
+                        | self.prompt
+                        | self._get_llm()
+                        | StrOutputParser()
+                    )
+                    response = chain.invoke({"input": message})
+                else:
+                    # 如果都没有，直接使用LLM
+                    chain = self.prompt | self._get_llm() | StrOutputParser()
+                    response = chain.invoke({"input": message, "chat_history": []})
+            
             return response
         except Exception as e:
             print(f"Failed to generate response: {str(e)}")
@@ -202,21 +253,8 @@ class ChatManager:
         
         # 使用LLM生成分析结果
         try:
-            # 获取用户的对话记忆
-            memory = self.agent_memory.get_memory(user_id)
-            
-            # 构建对话链
-            chain = (
-                RunnablePassthrough.assign(
-                    chat_history=lambda _: memory.chat_memory.messages
-                )
-                | self.prompt
-                | self._get_llm()
-                | StrOutputParser()
-            )
-            
             # 生成分析结果
-            analysis_text = self._generate_response(chain, video_analysis_prompt)
+            analysis_text = self._generate_response(video_analysis_prompt, user_id)
             
             # 构建分析结果字典
             analysis = {
