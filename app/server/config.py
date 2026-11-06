@@ -2,7 +2,7 @@ import os
 
 from dotenv import load_dotenv
 
-load_dotenv()  # 加载环境变量
+load_dotenv(override=True)  # 加载环境变量（.env 为准，覆盖 reloader 继承的陈旧变量）
 
 
 class Config:

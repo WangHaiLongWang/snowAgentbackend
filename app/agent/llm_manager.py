@@ -10,16 +10,13 @@ try:
 except ImportError:
     print("Warning: ChatGooglePalm not available, Google models will be disabled")
 
-# 千问模型现在使用ChatOpenAI通过阿里云百炼的OpenAI兼容接口调用
-
-# 加载环境变量
-load_dotenv()
+# 加载环境变量（override=True：.env 为准，避免 reloader 子进程继承父进程的陈旧变量）
+load_dotenv(override=True)
 
 class LLMManager:
     def __init__(self):
         self.models = {
             'openai': self._init_openai,
-            'qianwen': self._init_qianwen  # 总是添加千问模型，因为现在使用ChatOpenAI
         }
         
         # 仅在Google模型可用时添加
@@ -28,19 +25,28 @@ class LLMManager:
             
         self.llm_instances = {}
     
-    def _init_openai(self, model_name='gpt-3.5-turbo'):
+    def _init_openai(self, model_name=None):
         """
-        初始化OpenAI模型
+        初始化OpenAI模型（支持第三方 OpenAI 兼容接口）
         """
         api_key = os.getenv('OPENAI_API_KEY')
         if not api_key:
             raise ValueError('OpenAI API key not found in environment variables')
-        
-        return ChatOpenAI(
-            api_key=api_key,
-            model_name=model_name,
-            temperature=0.7
-        )
+
+        model_name = model_name or os.getenv('OPENAI_MODEL') or 'mimo-v2.6-pro'
+
+        # 支持第三方 OpenAI 兼容接口（在 .env 中配置 OPENAI_BASE_URL）
+        api_base = os.getenv('OPENAI_BASE_URL')
+
+        kwargs = {
+            'api_key': api_key,
+            'model_name': model_name,
+            'temperature': 0.7,
+        }
+        if api_base:
+            kwargs['base_url'] = api_base
+
+        return ChatOpenAI(**kwargs)
     
     def _init_google(self, model_name='gemini-pro'):
         """
@@ -59,32 +65,12 @@ class LLMManager:
             temperature=0.7
         )
     
-    def _init_qianwen(self, model_name='qwen3.5-flash-2026-02-23'):
-        """
-        初始化千问模型（使用阿里云百炼的OpenAI兼容接口）
-        """
-        api_key = os.getenv('ALIYUN_DASHSCOPE_KEY') or os.getenv('QIANWEN_API_KEY')
-        api_base = os.getenv('ALIYUN_DASHSCOPE_BASE')
-        
-        if not api_key:
-            raise ValueError('Aliyun Dashscope API key not found in environment variables')
-        
-        if not api_base:
-            api_base = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
-        
-        return ChatOpenAI(
-            api_key=api_key,
-            model=model_name,
-            base_url=api_base,
-            temperature=0.7
-        )
-    
     def get_llm(self, provider='openai', model_name=None):
         """
         获取LLM实例
         
         Args:
-            provider: 模型提供商 (openai/google/qianwen)
+            provider: 模型提供商 (openai/google)
             model_name: 模型名称
             
         Returns:
@@ -102,7 +88,7 @@ class LLMManager:
             raise ValueError(f"Unsupported LLM provider: {provider}")
         
         try:
-            llm = self.models[provider](model_name)
+            llm = self.models[provider](model_name) if model_name else self.models[provider]()
             self.llm_instances[cache_key] = llm
             return llm
         except Exception as e:
@@ -116,15 +102,12 @@ class LLMManager:
             models: 可用模型列表
         """
         available_models = {
-            'openai': ['gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo']
+            'openai': ['mimo-v2.6-pro', 'mimo-v2.6-flash']
         }
         
         if ChatGooglePalm:
             available_models['google'] = ['gemini-pro', 'gemini-ultra']
-        
-        if QianwenChat:
-            available_models['qianwen'] = ['qwen3.5-27b', 'qwen3.5-flash-2026-02-23', 'qwen-max', 'qwen-vision', 'qwen-flash-character', 'deepseek-v3.2', 'kimi-k2.5', 'glm-4.7', 'qwen3-max-2026-01-23', 'qwen3-vl-plus-2025-12-19', 'qwen-mt-lite', 'qwen3-max-preview']
-            
+
         return available_models
 
 # 创建全局LLM管理器实例

@@ -206,7 +206,7 @@ def process_video(task_id):
           properties:
             llm_provider:
               type: string
-              description: LLM提供商 (openai/google/qianwen)
+              description: LLM提供商 (openai/google)
             llm_model:
               type: string
               description: LLM模型名称
@@ -236,11 +236,7 @@ def process_video(task_id):
         
         # 检查提供商是否可用
         if llm_provider not in llm_manager.models:
-            # 特别处理千问模型的情况
-            if llm_provider == 'qianwen':
-                return jsonify({'error': 'Qianwen model is not available. Please use OpenAI model instead.'}), 400
-            else:
-                return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
+            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
         
         # 异步处理视频（这里简化处理，实际项目中应该使用任务队列）
         def process_task():
@@ -351,7 +347,7 @@ def send_chat_message():
               description: 用户ID
             llm_provider:
               type: string
-              description: LLM提供商 (openai/google/qianwen)
+              description: LLM提供商 (openai/google)
             llm_model:
               type: string
               description: LLM模型名称
@@ -380,11 +376,7 @@ def send_chat_message():
         
         # 检查提供商是否可用
         if llm_provider not in llm_manager.models:
-            # 特别处理千问模型的情况
-            if llm_provider == 'qianwen':
-                return jsonify({'error': 'Qianwen model is not available. Please use OpenAI model instead.'}), 400
-            else:
-                return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
+            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
         
         # 获取ChatManager实例
         chat_manager = get_chat_manager(user_id, llm_provider, llm_model)
@@ -495,7 +487,7 @@ def generate_plan():
               description: 学习目标
             llm_provider:
               type: string
-              description: LLM提供商 (openai/google/qianwen)
+              description: LLM提供商 (openai/google)
             llm_model:
               type: string
               description: LLM模型名称
@@ -520,11 +512,7 @@ def generate_plan():
         
         # 检查提供商是否可用
         if llm_provider not in llm_manager.models:
-            # 特别处理千问模型的情况
-            if llm_provider == 'qianwen':
-                return jsonify({'error': 'Qianwen model is not available. Please use OpenAI model instead.'}), 400
-            else:
-                return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
+            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
         
         # 获取ChatManager实例
         chat_manager = get_chat_manager(user_id, llm_provider, llm_model)

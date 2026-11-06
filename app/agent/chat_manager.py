@@ -217,7 +217,7 @@ class ChatManager:
             
             return response
         except Exception as e:
-            print(f"Failed to generate response: {str(e)}")
+            print(f"Failed to generate response: {str(e)}", flush=True)
             # 如果LLM调用失败，返回错误消息
             return "抱歉，我暂时无法处理您的请求。请稍后再试。"
     
