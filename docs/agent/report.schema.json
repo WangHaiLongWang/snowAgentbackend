@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SnowAgent 分析成功报告 v1.0",
+  "description": "供服务端组装和校验的报告。模型只生成教学内容。帧、时间、指标、模式和资源 ID 由服务端提供。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "report_id", "analysis_id", "ski_type", "skill_level",
+    "focus", "mode", "duration_ms", "pose_coverage", "limitations", "evidence",
+    "findings", "next_skill", "safety"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "report_id": { "$ref": "#/$defs/id" },
+    "analysis_id": { "$ref": "#/$defs/id" },
+    "ski_type": { "enum": ["ski", "snowboard"] },
+    "skill_level": { "enum": ["beginner", "intermediate", "advanced", "expert"] },
+    "focus": { "$ref": "#/$defs/text" },
+    "mode": { "enum": ["fused", "vision_only"] },
+    "duration_ms": { "type": "integer", "minimum": 1 },
+    "pose_coverage": {
+      "description": "被选分析区间内有效姿态样本数与应采样数之比。未启用姿态时为 null。",
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/frame" }
+    },
+    "findings": {
+      "description": "按教学优先级排列，第一项为下一趟的练习重点。",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "next_skill": { "$ref": "#/$defs/text" },
+    "safety": { "$ref": "#/$defs/text" }
+  },
+  "if": { "properties": { "mode": { "const": "vision_only" } } },
+  "then": {
+    "properties": { "evidence": { "items": { "not": { "required": ["angles_2d_deg"] } } } }
+  },
+  "else": {
+    "properties": {
+      "pose_coverage": { "type": "number", "exclusiveMinimum": 0 },
+      "evidence": { "contains": { "required": ["angles_2d_deg"] } }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 600, "pattern": "\\S" },
+    "angle": { "type": "number", "minimum": 0, "maximum": 180 },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_id", "t_ms"],
+      "properties": {
+        "frame_id": { "$ref": "#/$defs/id" },
+        "t_ms": { "type": "integer", "minimum": 0 },
+        "angles_2d_deg": {
+          "description": "由后端计算的二维投影夹角，只写入质量合格的关节。",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "left_knee": { "$ref": "#/$defs/angle" },
+            "right_knee": { "$ref": "#/$defs/angle" },
+            "left_hip": { "$ref": "#/$defs/angle" },
+            "right_hip": { "$ref": "#/$defs/angle" }
+          }
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["finding_id", "frame_ids", "observation", "possible_cause", "cue", "drill"],
+      "properties": {
+        "finding_id": { "$ref": "#/$defs/id" },
+        "frame_ids": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "observation": { "$ref": "#/$defs/text" },
+        "possible_cause": { "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "cue": { "$ref": "#/$defs/text" },
+        "drill": { "$ref": "#/$defs/drill" }
+      }
+    },
+    "drill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drill_id", "name", "terrain", "dose", "success_criterion", "stop_if"],
+      "properties": {
+        "drill_id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "terrain": { "$ref": "#/$defs/text" },
+        "dose": { "$ref": "#/$defs/text" },
+        "success_criterion": { "$ref": "#/$defs/text" },
+        "stop_if": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

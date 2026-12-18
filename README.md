@@ -1,3 +1,9 @@
+## 滑雪教练 Agent
+
+[技术迭代路线与核验记录](docs/agent/README.md) · [全栈改造方案](docs/agent/architecture.md) · [教练提示词与验收用例](docs/agent/coaching.md) · [报告契约](docs/agent/report.schema.json)
+
+当前由 `app/agent/routes.py` 提供 Flask 蓝图。文档中的 FastAPI、分析任务进程和持久化记忆属于目标方案。
+
 ## 系统架构
 
 本项目采用清晰的三层架构：**server**（服务器层）、**control**（控制层）、**db**（数据层）。
