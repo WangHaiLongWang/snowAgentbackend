@@ -1,0 +1,2711 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SnowAgent Coach",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "summary": "Live",
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "summary": "Ready",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/v2/sessions/guest": {
+      "post": {
+        "summary": "Guest",
+        "operationId": "guest_api_agent_v2_sessions_guest_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/v2/capabilities": {
+      "get": {
+        "summary": "Capabilities",
+        "operationId": "capabilities_api_agent_v2_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/conversations": {
+      "post": {
+        "summary": "Create Conversation",
+        "operationId": "create_conversation_api_agent_v2_conversations_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewConversation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "Conversations",
+        "operationId": "conversations_api_agent_v2_conversations_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Conversation_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/conversations/{cid}/messages": {
+      "get": {
+        "summary": "History",
+        "operationId": "history_api_agent_v2_conversations__cid__messages_get",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Send",
+        "operationId": "send_api_agent_v2_conversations__cid__messages_post",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reply"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Clear",
+        "operationId": "clear_api_agent_v2_conversations__cid__messages_delete",
+        "parameters": [
+          {
+            "name": "cid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/plans": {
+      "post": {
+        "summary": "Create Plan",
+        "operationId": "create_plan_api_agent_v2_plans_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TrainingPlan"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ArchivedPlan"
+                    }
+                  ],
+                  "title": "Response Create Plan Api Agent V2 Plans Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "Plans",
+        "operationId": "plans_api_agent_v2_plans_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "ski_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ski",
+                    "snowboard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ski Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PlanSummary_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/plans/{pid}": {
+      "get": {
+        "summary": "Plan",
+        "operationId": "plan_api_agent_v2_plans__pid__get",
+        "parameters": [
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TrainingPlan"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ArchivedPlan"
+                    }
+                  ],
+                  "title": "Response Plan Api Agent V2 Plans  Pid  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/plans/{pid}/check-ins": {
+      "post": {
+        "summary": "Check In",
+        "operationId": "check_in_api_agent_v2_plans__pid__check_ins_post",
+        "parameters": [
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses": {
+      "post": {
+        "summary": "Upload",
+        "operationId": "upload_api_agent_v2_analyses_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_api_agent_v2_analyses_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "Analyses",
+        "operationId": "analyses_api_agent_v2_analyses_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "ski_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ski",
+                    "snowboard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ski Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Analysis_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}": {
+      "get": {
+        "summary": "Status",
+        "operationId": "status_api_agent_v2_analyses__aid__get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Remove",
+        "operationId": "remove_api_agent_v2_analyses__aid__delete",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}/report": {
+      "get": {
+        "summary": "Report",
+        "operationId": "report_api_agent_v2_analyses__aid__report_get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}/media": {
+      "get": {
+        "summary": "Media",
+        "operationId": "media_api_agent_v2_analyses__aid__media_get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private media",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/quicktime": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Private media",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/quicktime": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Analysis": {
+        "properties": {
+          "analysis_id": {
+            "type": "string",
+            "title": "Analysis Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "queued",
+              "running",
+              "succeeded",
+              "needs_reshoot",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "skill_level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert"
+            ],
+            "title": "Skill Level"
+          },
+          "focus": {
+            "type": "string",
+            "title": "Focus"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline"
+          },
+          "camera_view": {
+            "type": "string",
+            "title": "Camera View"
+          },
+          "stance": {
+            "type": "string",
+            "title": "Stance"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "poll_after_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll After Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidance"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Analysis Id"
+          },
+          "media_available": {
+            "type": "boolean",
+            "title": "Media Available"
+          },
+          "media_expires_at": {
+            "type": "string",
+            "title": "Media Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis_id",
+          "status",
+          "stage",
+          "ski_type",
+          "skill_level",
+          "focus",
+          "discipline",
+          "camera_view",
+          "stance",
+          "created_at",
+          "updated_at",
+          "poll_after_ms",
+          "error",
+          "guidance",
+          "report_id",
+          "review",
+          "previous_analysis_id",
+          "media_available",
+          "media_expires_at"
+        ],
+        "title": "Analysis"
+      },
+      "ArchivedPlan": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "goals": {
+            "type": "string",
+            "title": "Goals"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "const": true,
+            "title": "Needs Review"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "previous_plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Plan Id"
+          },
+          "skill_level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert"
+            ],
+            "title": "Skill Level"
+          },
+          "sessions_per_week": {
+            "type": "integer",
+            "title": "Sessions Per Week"
+          },
+          "minutes_per_session": {
+            "type": "integer",
+            "title": "Minutes Per Session"
+          },
+          "check_ins": {
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "type": "array",
+            "title": "Check Ins"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "version",
+          "ski_type",
+          "goals",
+          "created_at",
+          "needs_review",
+          "analysis_id",
+          "previous_plan_id",
+          "skill_level",
+          "sessions_per_week",
+          "minutes_per_session",
+          "check_ins"
+        ],
+        "title": "ArchivedPlan"
+      },
+      "Body_upload_api_agent_v2_analyses_post": {
+        "properties": {
+          "video": {
+            "type": "string",
+            "format": "binary",
+            "title": "Video"
+          },
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "skill_level": {
+            "type": "string",
+            "title": "Skill Level"
+          },
+          "focus": {
+            "type": "string",
+            "title": "Focus"
+          },
+          "camera_view": {
+            "type": "string",
+            "title": "Camera View"
+          },
+          "allow_cloud_frames": {
+            "type": "boolean",
+            "title": "Allow Cloud Frames"
+          },
+          "stance": {
+            "type": "string",
+            "title": "Stance",
+            "default": "unknown"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "turns"
+          },
+          "previous_analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Analysis Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "video",
+          "ski_type",
+          "skill_level",
+          "focus",
+          "camera_view",
+          "allow_cloud_frames"
+        ],
+        "title": "Body_upload_api_agent_v2_analyses_post"
+      },
+      "Capabilities": {
+        "properties": {
+          "text": {
+            "type": "boolean",
+            "title": "Text"
+          },
+          "video": {
+            "type": "boolean",
+            "title": "Video"
+          },
+          "worker": {
+            "type": "boolean",
+            "title": "Worker"
+          },
+          "pose": {
+            "type": "boolean",
+            "title": "Pose"
+          },
+          "vision_verified": {
+            "type": "boolean",
+            "title": "Vision Verified"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "skills": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "text_only",
+                "released"
+              ]
+            },
+            "type": "object",
+            "title": "Skills"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "title": "Max Bytes"
+          },
+          "max_seconds": {
+            "type": "integer",
+            "title": "Max Seconds"
+          },
+          "media_hours": {
+            "type": "integer",
+            "title": "Media Hours"
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "video",
+          "worker",
+          "pose",
+          "vision_verified",
+          "models",
+          "skills",
+          "max_bytes",
+          "max_seconds",
+          "media_hours",
+          "retention_days"
+        ],
+        "title": "Capabilities"
+      },
+      "ChatInput": {
+        "properties": {
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2400,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "finding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatInput"
+      },
+      "CheckInput": {
+        "properties": {
+          "drill_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Drill Id"
+          },
+          "attempts": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Attempts"
+          },
+          "successes": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Successes"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Notes",
+            "default": ""
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "drill_id",
+          "attempts",
+          "successes"
+        ],
+        "title": "CheckInput"
+      },
+      "Citation": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "analysis_id": {
+            "type": "string",
+            "title": "Analysis Id"
+          },
+          "finding_id": {
+            "type": "string",
+            "title": "Finding Id"
+          },
+          "frame_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Frame Ids"
+          },
+          "times_ms": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Times Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id",
+          "analysis_id",
+          "finding_id",
+          "frame_ids",
+          "times_ms"
+        ],
+        "title": "Citation"
+      },
+      "Comparison": {
+        "properties": {
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable"
+          },
+          "previous_analysis_id": {
+            "type": "string",
+            "title": "Previous Analysis Id"
+          },
+          "previous": {
+            "type": "string",
+            "title": "Previous"
+          },
+          "current": {
+            "type": "string",
+            "title": "Current"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comparable",
+          "previous_analysis_id",
+          "previous",
+          "current",
+          "decision"
+        ],
+        "title": "Comparison"
+      },
+      "Conversation": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "analysis_id",
+          "title",
+          "updated_at"
+        ],
+        "title": "Conversation"
+      },
+      "Drill": {
+        "properties": {
+          "drill_id": {
+            "type": "string",
+            "title": "Drill Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "terrain": {
+            "type": "string",
+            "title": "Terrain"
+          },
+          "dose": {
+            "type": "string",
+            "title": "Dose"
+          },
+          "success_criterion": {
+            "type": "string",
+            "title": "Success Criterion"
+          },
+          "stop_if": {
+            "type": "string",
+            "title": "Stop If"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drill_id",
+          "name",
+          "terrain",
+          "dose",
+          "success_criterion",
+          "stop_if"
+        ],
+        "title": "Drill"
+      },
+      "ErrorInfo": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "title": "ErrorInfo"
+      },
+      "Feedback": {
+        "properties": {
+          "drill_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Drill Id"
+          },
+          "attempts": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Attempts"
+          },
+          "successes": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Successes"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Notes",
+            "default": ""
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "check_in_id": {
+            "type": "string",
+            "title": "Check In Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "drill_id",
+          "attempts",
+          "successes",
+          "check_in_id",
+          "created_at"
+        ],
+        "title": "Feedback"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "History": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "analysis_id"
+        ],
+        "title": "History"
+      },
+      "Message": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "title": "Message Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "user"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "role",
+          "content",
+          "created_at",
+          "citations",
+          "seq"
+        ],
+        "title": "Message"
+      },
+      "NewConversation": {
+        "properties": {
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NewConversation"
+      },
+      "Page_Analysis_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Analysis"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Analysis]"
+      },
+      "Page_Conversation_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Conversation]"
+      },
+      "Page_PlanSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[PlanSummary]"
+      },
+      "PlanInput": {
+        "properties": {
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "skill_level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert"
+            ],
+            "title": "Skill Level"
+          },
+          "goals": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Goals"
+          },
+          "sessions_per_week": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Sessions Per Week"
+          },
+          "minutes_per_session": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 15.0,
+            "title": "Minutes Per Session",
+            "default": 30
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "previous_plan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Plan Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ski_type",
+          "skill_level",
+          "goals",
+          "sessions_per_week"
+        ],
+        "title": "PlanInput"
+      },
+      "PlanSummary": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "goals": {
+            "type": "string",
+            "title": "Goals"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "version",
+          "ski_type",
+          "goals",
+          "created_at",
+          "needs_review",
+          "analysis_id"
+        ],
+        "title": "PlanSummary"
+      },
+      "Reply": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "message_id": {
+            "type": "string",
+            "title": "Message Id"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "message_id",
+          "response",
+          "created_at",
+          "citations"
+        ],
+        "title": "Reply"
+      },
+      "SessionInfo": {
+        "properties": {
+          "csrf_token": {
+            "type": "string",
+            "title": "Csrf Token"
+          },
+          "expires_at": {
+            "type": "integer",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "csrf_token",
+          "expires_at"
+        ],
+        "title": "SessionInfo"
+      },
+      "TrainingPlan": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "title": "Plan Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "ski_type": {
+            "type": "string",
+            "enum": [
+              "ski",
+              "snowboard"
+            ],
+            "title": "Ski Type"
+          },
+          "goals": {
+            "type": "string",
+            "title": "Goals"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "const": false,
+            "title": "Needs Review"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "previous_plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Plan Id"
+          },
+          "skill_level": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert"
+            ],
+            "title": "Skill Level"
+          },
+          "sessions_per_week": {
+            "type": "integer",
+            "title": "Sessions Per Week"
+          },
+          "minutes_per_session": {
+            "type": "integer",
+            "title": "Minutes Per Session"
+          },
+          "check_ins": {
+            "items": {
+              "$ref": "#/components/schemas/Feedback"
+            },
+            "type": "array",
+            "title": "Check Ins"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "self_report",
+              "report"
+            ],
+            "title": "Source"
+          },
+          "cue": {
+            "type": "string",
+            "title": "Cue"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "progress": {
+            "type": "string",
+            "title": "Progress"
+          },
+          "regress": {
+            "type": "string",
+            "title": "Regress"
+          },
+          "sessions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sessions"
+          },
+          "drill": {
+            "$ref": "#/components/schemas/Drill"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drill_version": {
+            "type": "string",
+            "title": "Drill Version"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "version",
+          "ski_type",
+          "goals",
+          "created_at",
+          "needs_review",
+          "analysis_id",
+          "previous_plan_id",
+          "skill_level",
+          "sessions_per_week",
+          "minutes_per_session",
+          "check_ins",
+          "source",
+          "cue",
+          "reason",
+          "progress",
+          "regress",
+          "sessions",
+          "drill",
+          "review",
+          "drill_version",
+          "prompt_version"
+        ],
+        "title": "TrainingPlan"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600,
+        "pattern": "\\S"
+      },
+      "angle": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 180
+      },
+      "frame": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "frame_id",
+          "t_ms"
+        ],
+        "properties": {
+          "frame_id": {
+            "$ref": "#/components/schemas/id"
+          },
+          "t_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "angles_2d_deg": {
+            "description": "由后端计算的二维投影夹角，只写入质量合格的关节。",
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "left_knee": {
+                "$ref": "#/components/schemas/angle"
+              },
+              "right_knee": {
+                "$ref": "#/components/schemas/angle"
+              },
+              "left_hip": {
+                "$ref": "#/components/schemas/angle"
+              },
+              "right_hip": {
+                "$ref": "#/components/schemas/angle"
+              }
+            }
+          }
+        }
+      },
+      "finding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "frame_ids",
+          "observation",
+          "possible_cause",
+          "cue",
+          "drill"
+        ],
+        "properties": {
+          "finding_id": {
+            "$ref": "#/components/schemas/id"
+          },
+          "frame_ids": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/id"
+            }
+          },
+          "observation": {
+            "$ref": "#/components/schemas/text"
+          },
+          "possible_cause": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cue": {
+            "$ref": "#/components/schemas/text"
+          },
+          "drill": {
+            "$ref": "#/components/schemas/drill"
+          }
+        }
+      },
+      "drill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "drill_id",
+          "name",
+          "terrain",
+          "dose",
+          "success_criterion",
+          "stop_if"
+        ],
+        "properties": {
+          "drill_id": {
+            "$ref": "#/components/schemas/id"
+          },
+          "name": {
+            "$ref": "#/components/schemas/text"
+          },
+          "terrain": {
+            "$ref": "#/components/schemas/text"
+          },
+          "dose": {
+            "$ref": "#/components/schemas/text"
+          },
+          "success_criterion": {
+            "$ref": "#/components/schemas/text"
+          },
+          "stop_if": {
+            "$ref": "#/components/schemas/text"
+          }
+        }
+      },
+      "CoachReport": {
+        "title": "SnowAgent 分析成功报告 v1.0",
+        "description": "供服务端组装和校验的报告。模型只生成教学内容。帧、时间、指标、模式和资源 ID 由服务端提供。",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "report_id",
+          "analysis_id",
+          "ski_type",
+          "skill_level",
+          "focus",
+          "mode",
+          "duration_ms",
+          "pose_coverage",
+          "limitations",
+          "evidence",
+          "findings",
+          "next_skill",
+          "safety"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "report_id": {
+            "$ref": "#/components/schemas/id"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/id"
+          },
+          "ski_type": {
+            "enum": [
+              "ski",
+              "snowboard"
+            ]
+          },
+          "skill_level": {
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "expert"
+            ]
+          },
+          "focus": {
+            "$ref": "#/components/schemas/text"
+          },
+          "mode": {
+            "enum": [
+              "fused",
+              "vision_only"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pose_coverage": {
+            "description": "被选分析区间内有效姿态样本数与应采样数之比。未启用姿态时为 null。",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "limitations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/text"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/frame"
+            }
+          },
+          "findings": {
+            "description": "按教学优先级排列，第一项为下一趟的练习重点。",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/finding"
+            }
+          },
+          "next_skill": {
+            "$ref": "#/components/schemas/text"
+          },
+          "safety": {
+            "$ref": "#/components/schemas/text"
+          }
+        },
+        "if": {
+          "properties": {
+            "mode": {
+              "const": "vision_only"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "evidence": {
+              "items": {
+                "not": {
+                  "required": [
+                    "angles_2d_deg"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "pose_coverage": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "evidence": {
+              "contains": {
+                "required": [
+                  "angles_2d_deg"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "RequestError": {
+        "type": "object",
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Guest": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "snow_coach"
+      },
+      "CSRF": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token"
+      }
+    }
+  }
+}

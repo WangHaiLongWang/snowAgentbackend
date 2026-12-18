@@ -1,0 +1,8 @@
+# Video worker (Python 3.12). One OpenCV distribution owns cv2.
+av==16.0.1
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.32
+numpy==1.26.4
+Pillow==10.1.0
+matplotlib==3.10.8
+sounddevice==0.5.5

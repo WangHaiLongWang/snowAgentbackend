@@ -1,0 +1,104 @@
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+SkiType = Literal["ski", "snowboard"]
+Level = Literal["beginner", "intermediate", "advanced", "expert"]
+Identifier = Annotated[str, StringConstraints(pattern="^[a-zA-Z0-9_-]{1,80}$")]
+SKIS = {"双板": "ski", "单板": "snowboard"}
+LEVELS = {
+    "初级": "beginner",
+    "中级": "intermediate",
+    "高级": "advanced",
+    "专家": "expert",
+    "顶级": "expert",
+}
+LABELS = {
+    "ski": "双板",
+    "snowboard": "单板",
+    "beginner": "初级",
+    "intermediate": "中级",
+    "advanced": "高级",
+    "expert": "专家",
+}
+
+
+class CoachError(Exception):
+    def __init__(self, status, code, message, retryable=False, retry_after=0):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.retryable = retryable
+        self.retry_after = retry_after
+
+    def payload(self):
+        return {"code": self.code, "message": self.message, "retryable": self.retryable}
+
+
+def missing():
+    return CoachError(404, "NOT_FOUND", "记录不存在或已删除")
+
+
+def conflict(msg="该请求正在处理，请稍后重试"):
+    return CoachError(409, "CONFLICT", msg)
+
+
+def invalid(msg="请检查输入参数"):
+    return CoachError(422, "INVALID_INPUT", msg)
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class NewConversation(Contract):
+    analysis_id: Identifier | None = None
+
+
+class ChatInput(NewConversation):
+    message: str = Field(min_length=1, max_length=2400)
+    finding_id: Identifier | None = None
+    model: str | None = Field(default=None, max_length=100)
+
+
+class Skill(Contract):
+    ski_type: SkiType
+    skill_level: Level
+
+
+class UploadInput(Skill):
+    focus: str = Field(min_length=1, max_length=180)
+    discipline: Literal["turns", "carving"] = "turns"
+    camera_view: Literal["side", "rear", "front", "unknown"]
+    stance: Literal["regular", "goofy", "unknown"] = "unknown"
+    allow_cloud_frames: bool
+    previous_analysis_id: Identifier | None = None
+
+    @model_validator(mode="after")
+    def check_stance(self):
+        if self.ski_type == "ski" and self.stance != "unknown":
+            raise ValueError("双板不需要设置前脚")
+        return self
+
+
+class PlanInput(Skill):
+    goals: str = Field(min_length=1, max_length=400)
+    sessions_per_week: int = Field(ge=1, le=7, strict=True)
+    minutes_per_session: int = Field(default=30, ge=15, le=180, strict=True)
+    analysis_id: Identifier | None = None
+    previous_plan_id: Identifier | None = None
+
+
+class CheckInput(Contract):
+    drill_id: Identifier
+    attempts: int = Field(strict=True, ge=1, le=100)
+    successes: int = Field(strict=True, ge=0, le=100)
+    notes: str = Field(default="", max_length=600)
+    analysis_id: Identifier | None = None
+
+    @model_validator(mode="after")
+    def validate_counts(self):
+        if self.successes > self.attempts:
+            raise ValueError("成功次数不得大于练习次数")
+        return self

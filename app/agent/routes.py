@@ -1,526 +1,189 @@
-from flask import Blueprint, jsonify, request, current_app
-import os
-import uuid
-from datetime import datetime
+"""Legacy Flask adapter. Only the transport and response shapes differ from v2."""
 
-from app.agent.video_processor import VideoProcessor
-from app.agent.pose_estimator import PoseEstimator
-from app.agent.model_evaluator import ModelEvaluator
-from app.agent.agent_memory import AgentMemory
-from app.agent.chat_manager import ChatManager
-from app.agent.llm_manager import llm_manager
+from flask import Blueprint, current_app, g, jsonify, request
+from pydantic import ValidationError
+from werkzeug.exceptions import HTTPException
 
-# 创建蓝图
-bp = Blueprint('agent', __name__, url_prefix='/api/agent')
+from coach.config import COOKIE, DAY, REQUEST_LIMIT, settings
+from coach.domain.contracts import (
+    LEVELS,
+    SKIS,
+    ChatInput,
+    CoachError,
+    PlanInput,
+    UploadInput,
+    invalid,
+)
+from coach.services.common import check_model, uid
+from coach.services.identity import authorize, open_guest, verify_origin
+from coach.services.plans import plan_text
+from coach.services.runtime import Coach
+from coach.storage.database import Database
 
-# 初始化各个模块
-video_processor = VideoProcessor()
-pose_estimator = PoseEstimator()
-agent_memory = AgentMemory()
-
-# 创建模型管理器的全局实例字典，用于存储不同用户的ChatManager实例
-chat_managers = {}
-
-# 获取或创建ChatManager实例
-def get_chat_manager(user_id, llm_provider='openai', llm_model=None):
-    """
-    获取或创建ChatManager实例
-    
-    Args:
-        user_id: 用户ID
-        llm_provider: LLM提供商
-        llm_model: LLM模型名称
-        
-    Returns:
-        chat_manager: ChatManager实例
-    """
-    key = f"{user_id}_{llm_provider}_{llm_model or 'default'}"
-    if key not in chat_managers:
-        chat_managers[key] = ChatManager(agent_memory, llm_provider, llm_model)
-    return chat_managers[key]
-
-# 获取或创建ModelEvaluator实例
-def get_model_evaluator(llm_provider='openai', llm_model=None):
-    """
-    获取或创建ModelEvaluator实例
-    
-    Args:
-        llm_provider: LLM提供商
-        llm_model: LLM模型名称
-        
-    Returns:
-        model_evaluator: ModelEvaluator实例
-    """
-    key = f"{llm_provider}_{llm_model or 'default'}"
-    if not hasattr(current_app, 'model_evaluators'):
-        current_app.model_evaluators = {}
-    if key not in current_app.model_evaluators:
-        current_app.model_evaluators[key] = ModelEvaluator(llm_provider, llm_model)
-    return current_app.model_evaluators[key]
+bp = Blueprint("agent", __name__, url_prefix="/api/agent")
 
 
-@bp.route('/video/upload', methods=['POST'])
+@bp.record_once
+def configure(state):
+    state.app.extensions["coach"] = Coach(Database(settings()))
+    if not state.app.config.get("MAX_CONTENT_LENGTH"):
+        state.app.config["MAX_CONTENT_LENGTH"] = REQUEST_LIMIT
+
+
+@bp.before_request
+def access():
+    g.request_id = uid()
+    g.coach = current_app.extensions["coach"]
+    origin, site = request.headers.get("Origin"), request.headers.get("Sec-Fetch-Site")
+    if request.endpoint == "agent.guest":
+        verify_origin(g.coach.config, origin, site)
+        return
+    g.owner = authorize(
+        g.coach.db,
+        request.cookies.get(COOKIE),
+        request.method not in ("GET", "HEAD"),
+        origin,
+        site,
+        request.headers.get("X-CSRF-Token"),
+    )
+    g.key = request.headers.get("Idempotency-Key") or uid()
+
+
+@bp.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Request-ID"] = g.request_id
+    return response
+
+
+@bp.errorhandler(Exception)
+def handle_error(err):
+    if isinstance(err, CoachError):
+        return jsonify(error=err.message, error_code=err.code, retryable=err.retryable), err.status
+    if isinstance(err, ValidationError):
+        return jsonify(error="请检查必填字段及输入格式"), 422
+    if isinstance(err, HTTPException):
+        return jsonify(error="无法读取请求内容"), err.code
+    current_app.logger.error("request_id=%s exception=%s", g.request_id, type(err).__name__)
+    return jsonify(error="教练暂时无法完成请求"), 500
+
+
+@bp.post("/sessions/guest")
+def guest():
+    visitor, new = open_guest(g.coach.db, request.cookies.get(COOKIE), request.remote_addr or "local")
+    response = jsonify(csrf_token=visitor.csrf, expires_at=int(visitor.expires))
+    if new:
+        response.set_cookie(
+            COOKIE,
+            visitor.token,
+            httponly=True,
+            secure=g.coach.config.production,
+            samesite="Strict",
+            max_age=g.coach.config.session_days * DAY,
+            path="/api/agent",
+        )
+    return response, 201 if new else 200
+
+
+def parse():
+    data = request.get_json() if request.get_data() else {}
+    if not isinstance(data, dict):
+        raise invalid()
+    check_model(g.coach.config, data.get("llm_provider", "openai"), data.get("llm_model"))
+    return data
+
+
+def skill(fields):
+    ski, level = fields.get("ski_type", "双板"), fields.get("skill_level", "中级")
+    if not isinstance(ski, str) or not isinstance(level, str):
+        raise invalid()
+    return {"ski_type": SKIS.get(ski, ski), "skill_level": LEVELS.get(level, level)}
+
+
+def default_id():
+    return g.coach.chat.create(g.owner, legacy=True)["conversation_id"]
+
+
+@bp.post("/video/upload")
 def upload_video():
-    """
-    上传视频文件
-    ---
-    tags:
-      - agent
-    consumes:
-      - multipart/form-data
-    parameters:
-      - name: video
-        in: formData
-        type: file
-        required: true
-        description: 滑雪视频文件
-      - name: ski_type
-        in: formData
-        type: string
-        required: true
-        description: 滑雪类型（单板/双板）
-      - name: skill_level
-        in: formData
-        type: string
-        required: true
-        description: 技能水平（初级/中级/高级）
-    responses:
-      200:
-        description: 上传成功
-        schema:
-          type: object
-          properties:
-            task_id:
-              type: string
-              description: 任务ID
-            message:
-              type: string
-              description: 上传成功消息
-    """
-    try:
-        if 'video' not in request.files:
-            return jsonify({'error': 'No video file provided'}), 400
-        
-        video_file = request.files['video']
-        ski_type = request.form.get('ski_type', '双板')
-        skill_level = request.form.get('skill_level', '中级')
-        
-        if video_file.filename == '':
-            return jsonify({'error': 'No video file selected'}), 400
-        
-        # 生成唯一的任务ID
-        task_id = str(uuid.uuid4())
-        
-        # 确保上传目录存在
-        upload_dir = os.path.join(current_app.root_path, '..', 'uploads')
-        os.makedirs(upload_dir, exist_ok=True)
-        
-        # 保存视频文件
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        filename = f"{task_id}_{timestamp}_{video_file.filename}"
-        filepath = os.path.join(upload_dir, filename)
-        video_file.save(filepath)
-        
-        # 保存任务信息
-        task_info = {
-            'task_id': task_id,
-            'filepath': filepath,
-            'ski_type': ski_type,
-            'skill_level': skill_level,
-            'status': 'uploaded',
-            'created_at': datetime.now().isoformat()
-        }
-        
-        # 存储任务信息（这里使用内存存储，实际项目中应该使用数据库）
-        if not hasattr(current_app, 'video_tasks'):
-            current_app.video_tasks = {}
-        current_app.video_tasks[task_id] = task_info
-        
-        return jsonify({
-            'task_id': task_id,
-            'message': 'Video uploaded successfully'
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    if "video" not in request.files:
+        raise invalid("请选择视频")
+    video = request.files["video"]
+    args = UploadInput(
+        **skill(request.form),
+        focus=request.form.get("focus", "连续转弯"),
+        camera_view=request.form.get("camera_view", "unknown"),
+        allow_cloud_frames=request.form.get("allow_cloud_frames", False),
+        stance=request.form.get("stance", "unknown"),
+        discipline=request.form.get("discipline", "turns"),
+    )
+    job = g.coach.analyses.upload(g.owner, video.stream, video.filename, args, g.key, legacy=True)
+    return jsonify(task_id=job["analysis_id"], message="已上传", status=legacy_status(job)["status"])
 
 
-@bp.route('/video/status/<task_id>', methods=['GET'])
-def get_video_status(task_id):
-    """
-    获取视频处理状态
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: task_id
-        in: path
-        type: string
-        required: true
-        description: 任务ID
-    responses:
-      200:
-        description: 状态信息
-        schema:
-          type: object
-          properties:
-            task_id:
-              type: string
-            status:
-              type: string
-            message:
-              type: string
-    """
-    try:
-        if not hasattr(current_app, 'video_tasks') or task_id not in current_app.video_tasks:
-            return jsonify({'error': 'Task not found'}), 404
-        
-        task_info = current_app.video_tasks[task_id]
-        return jsonify({
-            'task_id': task_id,
-            'status': task_info.get('status', 'unknown'),
-            'message': task_info.get('message', '')
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+def legacy_status(job):
+    status = {
+        "uploaded": "uploaded",
+        "queued": "processing",
+        "running": "processing",
+        "succeeded": "completed",
+    }.get(job["status"], "error")
+    text = job["guidance"] or (job["error"] or {}).get("message") or job["stage"]
+    return {"task_id": job["analysis_id"], "status": status, "message": text}
 
 
-@bp.route('/analysis/process/<task_id>', methods=['POST'])
+@bp.post("/analysis/process/<task_id>")
 def process_video(task_id):
-    """
-    处理视频并分析
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: task_id
-        in: path
-        type: string
-        required: true
-        description: 任务ID
-      - name: llm
-        in: body
-        schema:
-          type: object
-          properties:
-            llm_provider:
-              type: string
-              description: LLM提供商 (openai/google)
-            llm_model:
-              type: string
-              description: LLM模型名称
-    responses:
-      200:
-        description: 分析任务已启动
-        schema:
-          type: object
-          properties:
-            task_id:
-              type: string
-            message:
-              type: string
-    """
-    try:
-        if not hasattr(current_app, 'video_tasks') or task_id not in current_app.video_tasks:
-            return jsonify({'error': 'Task not found'}), 404
-        
-        task_info = current_app.video_tasks[task_id]
-        task_info['status'] = 'processing'
-        task_info['message'] = '视频分析中...'
-        
-        # 获取LLM配置
-        data = request.get_json() or {}
-        llm_provider = data.get('llm_provider', 'openai')
-        llm_model = data.get('llm_model', None)
-        
-        # 检查提供商是否可用
-        if llm_provider not in llm_manager.models:
-            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
-        
-        # 异步处理视频（这里简化处理，实际项目中应该使用任务队列）
-        def process_task():
-            try:
-                # 1. 视频抽帧
-                frames = video_processor.extract_frames(task_info['filepath'])
-                task_info['frames'] = frames
-                task_info['status'] = 'extracting_frames'
-                task_info['message'] = '正在提取视频帧...'
-                
-                # 2. 姿态估计
-                pose_data = pose_estimator.estimate_pose(frames)
-                task_info['pose_data'] = pose_data
-                task_info['status'] = 'estimating_pose'
-                task_info['message'] = '正在分析姿态...'
-                
-                # 3. 模型评价
-                model_evaluator = get_model_evaluator(llm_provider, llm_model)
-                evaluation = model_evaluator.evaluate(frames, pose_data, task_info['ski_type'], task_info['skill_level'])
-                task_info['evaluation'] = evaluation
-                task_info['status'] = 'completed'
-                task_info['message'] = '分析完成'
-                
-            except Exception as e:
-                task_info['status'] = 'error'
-                task_info['message'] = f'分析失败: {str(e)}'
-        
-        # 启动处理（这里使用同步处理，实际项目中应该使用异步）
-        process_task()
-        
-        return jsonify({
-            'task_id': task_id,
-            'message': 'Video analysis started'
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    parse()
+    return jsonify(legacy_status(g.coach.analyses.start(g.owner, task_id)))
 
 
-@bp.route('/analysis/result/<task_id>', methods=['GET'])
+@bp.get("/video/status/<task_id>")
+def get_video_status(task_id):
+    return jsonify(legacy_status(g.coach.analyses.get(g.owner, task_id)))
+
+
+@bp.get("/analysis/result/<task_id>")
 def get_analysis_result(task_id):
-    """
-    获取分析结果
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: task_id
-        in: path
-        type: string
-        required: true
-        description: 任务ID
-    responses:
-      200:
-        description: 分析结果
-        schema:
-          type: object
-          properties:
-            task_id:
-              type: string
-            status:
-              type: string
-            evaluation:
-              type: object
-    """
-    try:
-        if not hasattr(current_app, 'video_tasks') or task_id not in current_app.video_tasks:
-            return jsonify({'error': 'Task not found'}), 404
-        
-        task_info = current_app.video_tasks[task_id]
-        
-        if task_info['status'] != 'completed':
-            return jsonify({
-                'task_id': task_id,
-                'status': task_info['status'],
-                'message': task_info['message']
-            })
-        
-        return jsonify({
-            'task_id': task_id,
-            'status': task_info['status'],
-            'evaluation': task_info.get('evaluation', {})
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    data = legacy_status(g.coach.analyses.get(g.owner, task_id))
+    if data["status"] == "completed":
+        doc = g.coach.analyses.report(g.owner, task_id)
+        data["evaluation"] = {
+            "technical_evaluation": "\n".join(f["observation"] for f in doc["findings"]),
+            "improvement_suggestions": "\n".join(f["cue"] for f in doc["findings"]),
+            "learning_plan": doc["next_skill"],
+            "safety_tips": doc["safety"],
+            "overall_rating": None,
+        }
+    return jsonify(data)
 
 
-@bp.route('/chat/message', methods=['POST'])
+@bp.post("/chat/message")
 def send_chat_message():
-    """
-    发送聊天消息
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: message
-        in: body
-        required: true
-        schema:
-          type: object
-          properties:
-            message:
-              type: string
-              description: 聊天消息
-            user_id:
-              type: string
-              description: 用户ID
-            llm_provider:
-              type: string
-              description: LLM提供商 (openai/google)
-            llm_model:
-              type: string
-              description: LLM模型名称
-    responses:
-      200:
-        description: 聊天响应
-        schema:
-          type: object
-          properties:
-            response:
-              type: string
-              description: 聊天响应
-            conversation_id:
-              type: string
-              description: 对话ID
-    """
-    try:
-        data = request.get_json()
-        message = data.get('message', '')
-        user_id = data.get('user_id', 'default')
-        llm_provider = data.get('llm_provider', 'openai')
-        llm_model = data.get('llm_model', None)
-        
-        if not message:
-            return jsonify({'error': 'No message provided'}), 400
-        
-        # 检查提供商是否可用
-        if llm_provider not in llm_manager.models:
-            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
-        
-        # 获取ChatManager实例
-        chat_manager = get_chat_manager(user_id, llm_provider, llm_model)
-        
-        # 处理聊天消息
-        response = chat_manager.handle_message(message, user_id)
-        
-        return jsonify({
-            'response': response,
-            'conversation_id': user_id
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    data = parse()
+    body = ChatInput(message=data.get("message", ""), model=data.get("llm_model"))
+    return jsonify(g.coach.chat.send(g.owner, default_id(), body, g.key))
 
 
-@bp.route('/chat/history/<user_id>', methods=['GET'])
+@bp.get("/chat/history/<user_id>")
 def get_chat_history(user_id):
-    """
-    获取聊天历史
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: user_id
-        in: path
-        type: string
-        required: true
-        description: 用户ID
-    responses:
-      200:
-        description: 聊天历史
-        schema:
-          type: object
-          properties:
-            history:
-              type: array
-              items:
-                type: object
-                properties:
-                  role:
-                    type: string
-                  content:
-                    type: string
-    """
-    try:
-        history = agent_memory.get_history(user_id)
-        return jsonify({'history': history})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    return jsonify(history=g.coach.chat.history(g.owner, default_id(), limit=200)["items"])
 
 
-@bp.route('/chat/clear/<user_id>', methods=['POST'])
+@bp.post("/chat/clear/<user_id>")
 def clear_chat_history(user_id):
-    """
-    清空聊天历史
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: user_id
-        in: path
-        type: string
-        required: true
-        description: 用户ID
-    responses:
-      200:
-        description: 清空成功
-        schema:
-          type: object
-          properties:
-            message:
-              type: string
-              description: 清空成功消息
-    """
-    try:
-        agent_memory.clear_history(user_id)
-        return jsonify({'message': 'Chat history cleared successfully'})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    g.coach.chat.clear(g.owner, default_id())
+    return jsonify(message="聊天历史已清空")
 
 
-@bp.route('/plan/generate', methods=['POST'])
+@bp.post("/plan/generate")
 def generate_plan():
-    """
-    生成学习计划
-    ---
-    tags:
-      - agent
-    parameters:
-      - name: plan
-        in: body
-        required: true
-        schema:
-          type: object
-          properties:
-            user_id:
-              type: string
-              description: 用户ID
-            ski_type:
-              type: string
-              description: 滑雪类型（单板/双板）
-            skill_level:
-              type: string
-              description: 当前技能水平
-            goals:
-              type: string
-              description: 学习目标
-            llm_provider:
-              type: string
-              description: LLM提供商 (openai/google)
-            llm_model:
-              type: string
-              description: LLM模型名称
-    responses:
-      200:
-        description: 学习计划
-        schema:
-          type: object
-          properties:
-            plan:
-              type: string
-              description: 学习计划
-    """
-    try:
-        data = request.get_json()
-        user_id = data.get('user_id', 'default')
-        ski_type = data.get('ski_type', '双板')
-        skill_level = data.get('skill_level', '中级')
-        goals = data.get('goals', '提高技术水平')
-        llm_provider = data.get('llm_provider', 'openai')
-        llm_model = data.get('llm_model', None)
-        
-        # 检查提供商是否可用
-        if llm_provider not in llm_manager.models:
-            return jsonify({'error': f'Unsupported LLM provider: {llm_provider}'}), 400
-        
-        # 获取ChatManager实例
-        chat_manager = get_chat_manager(user_id, llm_provider, llm_model)
-        
-        # 生成学习计划
-        plan = chat_manager.generate_learning_plan(ski_type, skill_level, goals, user_id)
-        
-        return jsonify({'plan': plan})
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    data = parse()
+    args = PlanInput(
+        **skill(data),
+        goals=data.get("goals", "提高技术水平"),
+        sessions_per_week=data.get("sessions_per_week", 2),
+        analysis_id=data.get("analysis_id"),
+    )
+    doc = g.coach.plans.create(g.owner, args, g.key)
+    return jsonify(plan=plan_text(doc), plan_id=doc["plan_id"])

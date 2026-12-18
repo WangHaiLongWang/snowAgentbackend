@@ -1,7 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from app.server.extensions import db
+from app.weather.catalog import SITES
+
+
+def utc_now():
+    """Preserve the existing naive UTC database representation."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Item(db.Model):
@@ -12,7 +18,7 @@ class Item(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(128), nullable=False)
     description = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
 
     def to_dict(self) -> dict:
         """转换为字典格式，兼容原来的返回结构."""
@@ -31,7 +37,7 @@ class Resort(db.Model):
 
     id = db.Column(db.String(32), primary_key=True)  # beidahu, songhuahu, koktokay
     name = db.Column(db.String(64), nullable=False)  # 北大湖、松花湖、可可托海
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
 
     def to_dict(self) -> dict:
         return {
@@ -55,7 +61,7 @@ class Slope(db.Model):
     elevation = db.Column(db.Integer, nullable=False)  # 海拔（米）
     image_url = db.Column(db.String(256))  # 雪道图片URL
     notes = db.Column(db.String(256))  # 备注
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
 
     resort = db.relationship("Resort", backref="slopes")
 
@@ -76,20 +82,21 @@ class Weather(db.Model):
     """雪场天气信息模型"""
 
     __tablename__ = "weather"
+    __table_args__ = (db.Index("ux_weather_resort_date", "resort_id", "date", unique=True),)
 
     id = db.Column(db.Integer, primary_key=True)
     resort_id = db.Column(db.String(32), db.ForeignKey("resorts.id"), nullable=False)
     date = db.Column(db.Date, nullable=False)
     condition = db.Column(db.String(32), nullable=False)  # 天气状况
-    temp_high = db.Column(db.Integer)  # 最高温度（摄氏度）
-    temp_low = db.Column(db.Integer)  # 最低温度（摄氏度）
+    temp_high = db.Column(db.Float)  # 最高温度（摄氏度）
+    temp_low = db.Column(db.Float)  # 最低温度（摄氏度）
     snowfall_total = db.Column(db.Float)  # 总降雪量（厘米）
     snowfall_new = db.Column(db.Float)  # 新增降雪量（厘米）
-    wind_speed = db.Column(db.Integer)  # 风速（km/h）
+    wind_speed = db.Column(db.Float)  # 风速（km/h）
     wind_direction = db.Column(db.String(16))  # 风向
-    visibility = db.Column(db.Integer)  # 能见度（km）
+    visibility = db.Column(db.Float)  # 能见度（km）
     humidity = db.Column(db.Integer)  # 湿度（%）
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     resort = db.relationship("Resort", backref="weather_records")
 
@@ -115,17 +122,18 @@ class CurrentWeather(db.Model):
     """雪场当前天气信息模型"""
 
     __tablename__ = "current_weather"
+    __table_args__ = (db.Index("ux_current_weather_resort", "resort_id", unique=True),)
 
     id = db.Column(db.Integer, primary_key=True)
     resort_id = db.Column(db.String(32), db.ForeignKey("resorts.id"), nullable=False)
-    temperature = db.Column(db.Integer)  # 当前温度（摄氏度）
+    temperature = db.Column(db.Float)  # 当前温度（摄氏度）
     condition = db.Column(db.String(32))  # 天气状况
-    wind_speed = db.Column(db.Integer)  # 风速（km/h）
+    wind_speed = db.Column(db.Float)  # 风速（km/h）
     wind_direction = db.Column(db.String(16))  # 风向
-    visibility = db.Column(db.Integer)  # 能见度（km）
+    visibility = db.Column(db.Float)  # 能见度（km）
     humidity = db.Column(db.Integer)  # 湿度（%）
     snow_depth = db.Column(db.Float)  # 积雪深度（厘米）
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     resort = db.relationship("Resort", backref="current_weather")
 
@@ -144,6 +152,23 @@ class CurrentWeather(db.Model):
         }
 
 
+class WeatherSync(db.Model):
+    """One durable poll clock per resort. All SQL datetimes are UTC."""
+
+    __tablename__ = "weather_sync"
+
+    resort_id = db.Column(db.String(32), db.ForeignKey("resorts.id"), primary_key=True)
+    last_attempt_at = db.Column(db.DateTime)
+    next_run_at = db.Column(db.DateTime)
+    lease_until = db.Column(db.DateTime)
+    lease_token = db.Column(db.String(32))
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    error_code = db.Column(db.String(192))
+    current_meta = db.Column(db.JSON)
+    forecast_meta = db.Column(db.JSON)
+    periods = db.Column(db.JSON)
+
+
 def list_items() -> List[Item]:
     """获取所有 Item 记录."""
     return Item.query.order_by(Item.id.asc()).all()
@@ -151,7 +176,7 @@ def list_items() -> List[Item]:
 
 def get_by_id(item_id: int) -> Optional[Item]:
     """根据 ID 获取单条记录."""
-    return Item.query.get(item_id)
+    return db.session.get(Item, item_id)
 
 
 def create_item(name: str, description: str) -> Item:
@@ -164,7 +189,7 @@ def create_item(name: str, description: str) -> Item:
 
 def get_resort_by_id(resort_id: str) -> Optional[Resort]:
     """根据 ID 获取雪场."""
-    return Resort.query.get(resort_id)
+    return db.session.get(Resort, resort_id)
 
 
 def get_slopes_by_resort(resort_id: str) -> List[Slope]:
@@ -187,17 +212,12 @@ def seed_items_if_empty() -> None:
 
 
 def seed_resorts_if_empty() -> None:
-    """初始化雪场数据."""
-    if Resort.query.first() is not None:
-        return
-
-    resorts = [
-        Resort(id="beidahu", name="北大湖"),
-        Resort(id="songhuahu", name="松花湖"),
-        Resort(id="koktokay", name="可可托海"),
-    ]
-    db.session.add_all(resorts)
-    db.session.commit()
+    """补齐首页雪场，保留已有的自定义名称。"""
+    existing = set(db.session.scalars(db.select(Resort.id)))
+    missing = [Resort(id=s.id, name=s.name) for s in SITES.values() if s.id not in existing]
+    if missing:
+        db.session.add_all(missing)
+        db.session.commit()
 
 
 def seed_slopes_if_empty() -> None:

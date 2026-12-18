@@ -1,5 +1,11 @@
-# 天气更新模块初始化文件
+"""Standalone tasks. Importing this package must not start a scheduler."""
 
-from .weather_updater import WeatherUpdater
+__all__ = ["WeatherUpdater"]
 
-__all__ = ['WeatherUpdater']
+
+def __getattr__(name):
+    if name == "WeatherUpdater":
+        from .weather_updater import WeatherUpdater
+
+        return WeatherUpdater
+    raise AttributeError(name)

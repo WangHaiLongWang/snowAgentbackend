@@ -2,7 +2,7 @@
 
 [返回迭代路线](README.md) · [教练协议与验收](coaching.md) · [报告结构](report.schema.json)
 
-本文描述目标设计。现有 Flask 蓝图、Vue 页面及数据库没有随文档变更。下文中的端口、限额、保留周期和性能预算是首轮试验值，需要用目标设备和样片校准。
+本文保留目标设计及相应取舍，代码落地情况和实测结果见[运行说明](operations.md)。下文中的端口、限额、保留周期和性能预算是首轮试验值，需要用目标设备和样片校准。
 
 ## 1. 服务边界和取舍
 
@@ -35,7 +35,7 @@ flowchart LR
 | 任务状态由数据库负责 | 单条视频是可枚举的处理流程。LangChain 管理提示词、模型适配和结构化输出。出现人工复核、跨天中断或复杂分支后再引入 LangGraph，检查点只保存任务引用，避免重复存储历史 |
 | 记忆按关系查询 | 按用户、会话、专项和报告 ID 精确检索。检索教学资料时先采用经教练审核的版本化练习库，有实际召回瓶颈后再考虑向量检索 |
 
-### 拟建目录和迁移来源
+### 目录和迁移来源
 
 ```text
 backend/
@@ -53,13 +53,13 @@ backend/
   tests/agent/                 单元、契约、回归及合成样片生成器
 ```
 
-从 [video_processor.py](../../app/agent/video_processor.py) 和 [pose_estimator.py](../../app/agent/pose_estimator.py) 迁移媒体逻辑。从 [model_evaluator.py](../../app/agent/model_evaluator.py) 和 [llm_manager.py](../../app/agent/llm_manager.py) 拆出模型适配。从 [chat_manager.py](../../app/agent/chat_manager.py) 和 [agent_memory.py](../../app/agent/agent_memory.py) 提取业务服务和存储接口。旧路径只转换参数和结果，废弃仅传视频路径的第二套评价逻辑。
+现有媒体处理位于 [media](../../coach/media/)，模型适配位于 [models](../../coach/models/)，会话与训练位于 [services](../../coach/services/)，数据库位于 [storage](../../coach/storage/)。原有模拟评价、姿态补值和仅传视频路径的逻辑已移除。
 
-开发时在 `backend/` 分别运行现有 `python run.py`、拟建 `python -m uvicorn coach.api.main:app --port 8000` 和 `python -m coach.worker`。后两条要等模块及依赖落地。将 FastAPI、Uvicorn、兼容的 multipart 解析库、SQLAlchemy 2、Alembic 和测试依赖显式锁定，在全新 Python 3.12 环境安装验证。媒体进程单独锁定 OpenCV、NumPy、MediaPipe 和解码工具。当前环境的 `pip check` 不能证明冷安装成功。
+开发时在 `backend/` 分别运行现有 `python run.py`、`python -m uvicorn coach.api.main:app --port 8000` 和 `python -m coach.worker`。首次启动前需运行 `python -m coach.migrate`。将 FastAPI、Uvicorn、兼容的 multipart 解析库、SQLAlchemy 2、Alembic 和测试依赖显式锁定，在全新 Python 3.12 环境安装验证。媒体进程单独锁定 OpenCV、NumPy、MediaPipe 和解码工具。独立环境安装和回归结果见[验收记录](operations.md)。
 
 ## 2. 接口契约与兼容
 
-新版前缀为 `/api/agent/v2`。在 Vite 和生产代理中先匹配此前缀，再匹配现有 `/api`。Axios 的 `baseURL` 已含 `/api`，前端客户端只追加 `/agent/v2`。开发联调先确认 `VITE_API_BASE_URL` 没有绕过代理。
+新版前缀为 `/api/agent/v2`。在 Vite 和生产代理中先匹配此前缀，再匹配现有 `/api`。教练使用独立的同源 Axios 客户端，前缀为 `/api/agent/v2`。雪场请求仍使用原有 `VITE_API_BASE_URL` 配置。
 
 ### 身份与请求约定
 
@@ -143,7 +143,7 @@ stateDiagram-v2
 
 Agent 使用独立 `AGENT_DATABASE_URL`，本地数据目录通过 `AGENT_MEDIA_ROOT` 指向仓库之外的私有目录。避免复用已跟踪的 `instance/app.db`。Agent 迁移由一个独立 Alembic 版本链负责，两个 HTTP 入口都不在启动时自动建表。
 
-| 拟建表 | 最少字段与约束 |
+| 数据表 | 最少字段与约束 |
 | --- | --- |
 | `principals, sessions` | 主体 ID、账号或访客类型、会话摘要、有效期、撤销时间。账号与访客合并需显式确认 |
 | `conversations, messages` | 所有者、会话、绑定报告、顺序号、角色、内容、回合 ID、引用、时间。唯一键为 `(conversation_id, turn_id, role)` 和 `(conversation_id, seq)` |
@@ -152,7 +152,7 @@ Agent 使用独立 `AGENT_DATABASE_URL`，本地数据目录通过 `AGENT_MEDIA_
 | `profiles, plans, check_ins` | 按主体和板型保存已确认资料。计划关联来源报告、版本、目标与练习。反馈关联具体版本、练习和复测记录 |
 | `request_keys` | 主体、操作、幂等键、内容摘要、处理状态、资源 ID 和过期时间。前三列联合唯一，保留时间覆盖客户端重试窗口 |
 
-**唯一写入点。** V0.2 起由会话服务统一提交一轮消息。显式加载历史传给 LangChain，移除自动追加的包装器。按会话串行处理，短事务预留回合，模型成功后一次提交用户和助手消息。失败记录请求状态，释放回合，不把错误文案写入长期历史。清空会话时递增版本，旧版本在途回复不得写回。
+**唯一写入点。** 由会话服务统一提交一轮消息。显式加载历史传给 LangChain，移除自动追加的包装器。按会话串行处理，短事务预留回合，模型成功后一次提交用户和助手消息。失败记录请求状态，释放回合，不把错误文案写入长期历史。清空会话时递增版本，旧版本在途回复不得写回。
 
 **上下文选择。** 当前用户问题和已选报告优先，随后装入同板型已确认资料、当前计划、最近反馈、最近若干轮与有出处的摘要。首轮建议最近 6 轮，按模型窗口再裁剪。超长时先减少旧消息，保留引用和限制。无明确绑定且存在多份报告时先请用户选择。禁止自动将全量视频、全量聊天或其他板型结论送入模型。
 
@@ -167,14 +167,14 @@ Agent 使用独立 `AGENT_DATABASE_URL`，本地数据目录通过 `AGENT_MEDIA_
 | `vite.config.ts`、`src/api/agent/index.ts` | 区分两个前缀，明确解包后返回类型。用新版 OpenAPI 生成请求类型，报告使用同一份 Schema 校验。上传、轮询和对话分别设置超时及取消信号 |
 | `src/router/index.ts`、`src/views/layouts/MainLayout.vue` | 新增 `/agent/chat` 和 `/agent/reports/:analysisId`，保留视频和计划路径。使用命名路由，只有根路径默认进雪场 |
 | `src/views/agent/VideoUpload.vue` | 采集板型、目标、站姿、拍摄角度和处理授权。用上传字节进度，后台仅展示真实阶段。一次请求结束后再轮询，按建议间隔退避，卸载时释放定时器、请求和对象 URL |
-| 拟建 `src/stores/agent.ts`、`src/views/agent/AnalysisReport.vue` | 记录任务、会话和报告关联，刷新按 ID 重取。优先显示首要问题，点击证据将播放器跳到 `t_ms / 1000`。保留“就此追问”和“加入训练计划”操作 |
+| `src/stores/agent.ts`、`src/views/agent/AnalysisReport.vue` | 记录任务、会话和报告关联，刷新按 ID 重取。优先显示首要问题，点击证据将播放器跳到 `t_ms / 1000`。保留“就此追问”和“加入训练计划”操作 |
 | `Chat.vue`、`ResortDetail.vue` | 嵌入式与独立聊天共用会话。模型列表读取能力接口，显示真实服务名，隐藏未配置选项。显示引用、服务端时间、重试和切换报告操作 |
 | `LearningPlan.vue` | 预填当前报告的板型和目标，可修改雪天与时长。显示来源、每次练习、完成标准、打卡和再上传入口。保留文本下载 |
 
 ## 6. 配置、运行与回退
 
 - 保留 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_MODEL` 作为 MiMo 文字配置。新增显式的 `VISION_MODEL`、`VISION_BASE_URL`、`VISION_API_KEY`、`POSE_MODEL_PATH` 和 `VIDEO_ANALYSIS_ENABLED`。视觉密钥只用于核准的服务地址，未配置则关闭视觉。模型别名由服务端白名单控制。
-- 将配置读取集中到启动入口。当前两处 `load_dotenv(override=True)` 只适用于本地调试策略。生产采用部署环境或密钥管理，关闭 Flask 调试与调试路由，变更配置后滚动重启相关进程。
+- 教练配置已集中在 [config.py](../../coach/config.py)。本地优先使用同一份文件中的 OpenAI 兼容端点和密钥。生产采用部署环境或密钥管理，关闭 Flask 调试与调试路由，变更配置后滚动重启相关进程。
 - 新增存活、就绪和任务进程心跳检查。日志记录 `request_id, analysis_id, stage, elapsed_ms, error_code`、帧数、外部调用耗时和用量。默认关闭含原始帧、完整提示、会话或凭据的日志与外部追踪。按主体限制并发、上传频率和模型费用。
 - 性能基线固定机器、网络、模型和样片版本。首轮用 30 秒 720p 单人视频、单任务进程、无排队、至少 30 次有效样本。建议状态查询 P95 小于 300 ms，文件落盘到入队 P95 小于 1 秒，入队到报告 P95 小于 90 秒。另测 5 个任务并发时的排队和失败率。分别记录本地推理、云调用与每份有效报告成本，实测前不作为服务承诺。
 

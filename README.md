@@ -2,9 +2,19 @@
 
 [技术迭代路线与核验记录](docs/agent/README.md) · [全栈改造方案](docs/agent/architecture.md) · [教练提示词与验收用例](docs/agent/coaching.md) · [报告契约](docs/agent/report.schema.json)
 
-当前由 `app/agent/routes.py` 提供 Flask 蓝图。文档中的 FastAPI、分析任务进程和持久化记忆属于目标方案。
+[安装、运行、验证和发布](docs/agent/operations.md) · [OpenAPI 3.1](docs/agent/openapi.json)
 
-## 系统架构
+新版接口由 [FastAPI](coach/api/main.py) 提供。旧版 [Flask 蓝图](app/agent/routes.py) 调用相同的会话、分析和计划服务。[任务进程](coach/worker.py) 负责媒体分析与过期清理。当前开放文字教练与自述训练计划，真实视频分析默认关闭，须按专项校验授权样片与教练评审结果。
+
+在工作区根目录执行 `./start.ps1` 可启动开发环境。若仅使用此后端仓库，请先在 Python 3.12 虚拟环境运行 `python -m pip install -r requirements-test.txt`、`python -m coach.migrate` 和 `python -m coach.assets`，再分别启动 `python run.py`、`python -m uvicorn coach.api.main:app --port 8000` 与 `python -m coach.worker`。
+
+## 雪场天气
+
+[数据源、调度和运维说明](app/task/README.md) · [雪场配置](app/weather/catalog.py) · [天气采集任务](app/task/weather_updater.py)
+
+首页读取 Flask 数据库中的当前天气与未来六天预报，独立进程每两小时更新。整套开发服务启动时自动运行，也可从工作区单独执行 `.\start.ps1 -WeatherOnly`。
+
+## Flask 雪场服务架构
 
 本项目采用清晰的三层架构：**server**（服务器层）、**control**（控制层）、**db**（数据层）。
 
@@ -66,11 +76,10 @@ python run.py
 ```
 
 ### 访问 API
-- 健康检查：`GET http://localhost:5000/health`
-- API 首页：`GET http://localhost:5000/`
-- 获取所有数据：`GET http://localhost:5000/api/data`
-- 根据 ID 获取：`GET http://localhost:5000/api/data/<id>`
-- 创建数据：`POST http://localhost:5000/api/data`
+
+- [FastAPI 接口文档](http://127.0.0.1:8000/docs) 与 [就绪状态](http://127.0.0.1:8000/health/ready)
+- [北大湖天气](http://127.0.0.1:5000/api/resort/beidahu/weather) 与 [雪道](http://127.0.0.1:5000/api/resort/beidahu/slopes)
+- 访客先向 `/api/agent/v2/sessions/guest` 发起 POST，后续保留 Cookie。写入携带 `X-CSRF-Token`，涉及推理、上传或打卡时另传 `Idempotency-Key`。
 
 ## 扩展指南
 
