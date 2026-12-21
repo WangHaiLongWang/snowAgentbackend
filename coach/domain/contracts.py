@@ -4,6 +4,21 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 SkiType = Literal["ski", "snowboard"]
 Level = Literal["beginner", "intermediate", "advanced", "expert"]
+Discipline = Literal[
+    "turns",
+    "short_turns",
+    "carving",
+    "basic_riding",
+    "duck_carving",
+    "alpine_carving",
+    "park_basics",
+    "freestyle_flat",
+    "freestyle_all",
+    "alpine_descend",
+]
+BOARD_ONLY = {"duck_carving", "alpine_carving", "park_basics", "freestyle_flat", "freestyle_all"}
+FLEXION = {"park_basics", "freestyle_flat", "freestyle_all", "basic_riding"}
+CARVING = {"carving", "duck_carving", "alpine_carving"}
 Identifier = Annotated[str, StringConstraints(pattern="^[a-zA-Z0-9_-]{1,80}$")]
 SKIS = {"双板": "ski", "单板": "snowboard"}
 LEVELS = {
@@ -69,17 +84,30 @@ class Skill(Contract):
 
 class UploadInput(Skill):
     focus: str = Field(min_length=1, max_length=180)
-    discipline: Literal["turns", "carving"] = "turns"
+    discipline: Discipline = "turns"
     camera_view: Literal["side", "rear", "front", "unknown"]
     stance: Literal["regular", "goofy", "unknown"] = "unknown"
-    allow_cloud_frames: bool
+    allow_cloud_frames: bool = False
+    analysis_mode: Literal["motion", "coach"] = "coach"
+    allow_local_analysis: bool = False
+    use_mimo: bool = False
     previous_analysis_id: Identifier | None = None
 
     @model_validator(mode="after")
     def check_stance(self):
         if self.ski_type == "ski" and self.stance != "unknown":
             raise ValueError("双板不需要设置前脚")
+        if self.ski_type == "ski" and self.discipline in BOARD_ONLY:
+            raise ValueError("请选择与板型一致的专项")
+        if self.analysis_mode == "motion" and self.allow_cloud_frames:
+            raise ValueError("本地分析不接受云端画面授权")
+        if self.analysis_mode == "coach" and (self.use_mimo or self.allow_local_analysis):
+            raise ValueError("本地授权与云端模式不能混用")
         return self
+
+
+class TemplateInput(Contract):
+    name: str | None = Field(min_length=1, max_length=80)
 
 
 class PlanInput(Skill):

@@ -840,6 +840,16 @@
               ],
               "title": "Ski Type"
             }
+          },
+          {
+            "name": "templates_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Templates Only"
+            }
           }
         ],
         "responses": {
@@ -1070,6 +1080,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -1103,6 +1119,197 @@
                 }
               },
               "video/quicktime": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}/motion": {
+      "get": {
+        "summary": "Motion",
+        "operationId": "motion_api_agent_v2_analyses__aid__motion_get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MotionReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}/template": {
+      "put": {
+        "summary": "Update Template",
+        "operationId": "update_template_api_agent_v2_analyses__aid__template_put",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      }
+    },
+    "/api/agent/v2/analyses/{aid}/skeleton-video": {
+      "get": {
+        "summary": "Skeleton",
+        "operationId": "skeleton_api_agent_v2_analyses__aid__skeleton_video_get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private skeletal overlay",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Private skeletal overlay",
+            "content": {
+              "video/mp4": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -1144,6 +1351,37 @@
             "type": "string",
             "title": "Stage"
           },
+          "analysis_mode": {
+            "type": "string",
+            "enum": [
+              "coach",
+              "motion"
+            ],
+            "title": "Analysis Mode"
+          },
+          "use_mimo": {
+            "type": "boolean",
+            "title": "Use Mimo"
+          },
+          "progress": {
+            "type": "integer",
+            "title": "Progress"
+          },
+          "skeleton_available": {
+            "type": "boolean",
+            "title": "Skeleton Available"
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          },
           "ski_type": {
             "type": "string",
             "enum": [
@@ -1168,6 +1406,18 @@
           },
           "discipline": {
             "type": "string",
+            "enum": [
+              "turns",
+              "short_turns",
+              "carving",
+              "basic_riding",
+              "duck_carving",
+              "alpine_carving",
+              "park_basics",
+              "freestyle_flat",
+              "freestyle_all",
+              "alpine_descend"
+            ],
             "title": "Discipline"
           },
           "camera_view": {
@@ -1264,6 +1514,11 @@
           "analysis_id",
           "status",
           "stage",
+          "analysis_mode",
+          "use_mimo",
+          "progress",
+          "skeleton_available",
+          "template_name",
           "ski_type",
           "skill_level",
           "focus",
@@ -1408,7 +1663,23 @@
           },
           "allow_cloud_frames": {
             "type": "boolean",
-            "title": "Allow Cloud Frames"
+            "title": "Allow Cloud Frames",
+            "default": false
+          },
+          "analysis_mode": {
+            "type": "string",
+            "title": "Analysis Mode",
+            "default": "coach"
+          },
+          "allow_local_analysis": {
+            "type": "boolean",
+            "title": "Allow Local Analysis",
+            "default": false
+          },
+          "use_mimo": {
+            "type": "boolean",
+            "title": "Use Mimo",
+            "default": false
           },
           "stance": {
             "type": "string",
@@ -1417,6 +1688,18 @@
           },
           "discipline": {
             "type": "string",
+            "enum": [
+              "turns",
+              "short_turns",
+              "carving",
+              "basic_riding",
+              "duck_carving",
+              "alpine_carving",
+              "park_basics",
+              "freestyle_flat",
+              "freestyle_all",
+              "alpine_descend"
+            ],
             "title": "Discipline",
             "default": "turns"
           },
@@ -1438,8 +1721,7 @@
           "ski_type",
           "skill_level",
           "focus",
-          "camera_view",
-          "allow_cloud_frames"
+          "camera_view"
         ],
         "title": "Body_upload_api_agent_v2_analyses_post"
       },
@@ -1452,6 +1734,10 @@
           "video": {
             "type": "boolean",
             "title": "Video"
+          },
+          "local_motion": {
+            "type": "boolean",
+            "title": "Local Motion"
           },
           "worker": {
             "type": "boolean",
@@ -1504,6 +1790,7 @@
         "required": [
           "text",
           "video",
+          "local_motion",
           "worker",
           "pose",
           "vision_verified",
@@ -1653,6 +1940,44 @@
           "times_ms"
         ],
         "title": "Citation"
+      },
+      "CoachAssessment": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "dimension": {
+            "type": "string",
+            "title": "Dimension"
+          },
+          "at_ms": {
+            "type": "integer",
+            "title": "At Ms"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "practice": {
+            "type": "string",
+            "title": "Practice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "score",
+          "dimension",
+          "at_ms",
+          "explanation",
+          "practice"
+        ],
+        "title": "CoachAssessment"
       },
       "Comparison": {
         "properties": {
@@ -1893,6 +2218,55 @@
         ],
         "title": "History"
       },
+      "JointSummary": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "min",
+          "max",
+          "avg"
+        ],
+        "title": "JointSummary"
+      },
       "Message": {
         "properties": {
           "message_id": {
@@ -1937,6 +2311,288 @@
           "seq"
         ],
         "title": "Message"
+      },
+      "MotionComparison": {
+        "properties": {
+          "similarity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/TurnMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "similarity",
+          "matches",
+          "reason"
+        ],
+        "title": "MotionComparison"
+      },
+      "MotionFrame": {
+        "properties": {
+          "frame_index": {
+            "type": "integer",
+            "title": "Frame Index"
+          },
+          "t_ms": {
+            "type": "integer",
+            "title": "T Ms"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "partial",
+              "missing",
+              "blurred",
+              "multiple"
+            ],
+            "title": "Status"
+          },
+          "quality": {
+            "type": "number",
+            "title": "Quality"
+          },
+          "lean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lean"
+          },
+          "inclination": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclination"
+          },
+          "inclination_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclination Source"
+          },
+          "foot_axis": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foot Axis"
+          },
+          "angles": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Angles"
+          },
+          "points": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "frame_index",
+          "t_ms",
+          "status",
+          "quality",
+          "lean",
+          "inclination",
+          "inclination_source",
+          "foot_axis",
+          "angles",
+          "points"
+        ],
+        "title": "MotionFrame"
+      },
+      "MotionReport": {
+        "properties": {
+          "analysis_id": {
+            "type": "string",
+            "title": "Analysis Id"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MotionSummary"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/MotionFrame"
+            },
+            "type": "array",
+            "title": "Frames"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis_id",
+          "summary",
+          "segments",
+          "frames"
+        ],
+        "title": "MotionReport"
+      },
+      "MotionSummary": {
+        "properties": {
+          "fps": {
+            "type": "number",
+            "title": "Fps"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "source_frames": {
+            "type": "integer",
+            "title": "Source Frames"
+          },
+          "sampled_frames": {
+            "type": "integer",
+            "title": "Sampled Frames"
+          },
+          "valid_frames": {
+            "type": "integer",
+            "title": "Valid Frames"
+          },
+          "coverage": {
+            "type": "number",
+            "title": "Coverage"
+          },
+          "mean_quality": {
+            "type": "number",
+            "title": "Mean Quality"
+          },
+          "frame_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Frame Counts"
+          },
+          "stats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JointSummary"
+            },
+            "type": "object",
+            "title": "Stats"
+          },
+          "excursion": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Excursion"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotionComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_status": {
+            "type": "string",
+            "enum": [
+              "not_requested",
+              "unavailable",
+              "insufficient",
+              "ok"
+            ],
+            "title": "Ai Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fps",
+          "duration_ms",
+          "source_frames",
+          "sampled_frames",
+          "valid_frames",
+          "coverage",
+          "mean_quality",
+          "frame_counts",
+          "stats",
+          "excursion",
+          "comparison",
+          "ai",
+          "ai_status"
+        ],
+        "title": "MotionSummary"
       },
       "NewConversation": {
         "properties": {
@@ -2223,6 +2879,29 @@
         ],
         "title": "SessionInfo"
       },
+      "TemplateInput": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TemplateInput"
+      },
       "TrainingPlan": {
         "properties": {
           "plan_id": {
@@ -2381,6 +3060,141 @@
         ],
         "title": "TrainingPlan"
       },
+      "Turn": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "run": {
+            "type": "integer",
+            "title": "Run"
+          },
+          "start_ms": {
+            "type": "integer",
+            "title": "Start Ms"
+          },
+          "end_ms": {
+            "type": "integer",
+            "title": "End Ms"
+          },
+          "peak_ms": {
+            "type": "integer",
+            "title": "Peak Ms"
+          },
+          "start_frame": {
+            "type": "integer",
+            "title": "Start Frame"
+          },
+          "end_frame": {
+            "type": "integer",
+            "title": "End Frame"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "flex",
+              "extend"
+            ],
+            "title": "Direction"
+          },
+          "edge": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "heel_estimate",
+              "toe_estimate"
+            ],
+            "title": "Edge"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "peak_inclination": {
+            "type": "number",
+            "title": "Peak Inclination"
+          },
+          "skeleton_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skeleton Score"
+          },
+          "stats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JointSummary"
+            },
+            "type": "object",
+            "title": "Stats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "run",
+          "start_ms",
+          "end_ms",
+          "peak_ms",
+          "start_frame",
+          "end_frame",
+          "direction",
+          "edge",
+          "complete",
+          "samples",
+          "peak_inclination",
+          "skeleton_score",
+          "stats"
+        ],
+        "title": "Turn"
+      },
+      "TurnMatch": {
+        "properties": {
+          "turn": {
+            "type": "integer",
+            "title": "Turn"
+          },
+          "reference_turn": {
+            "type": "integer",
+            "title": "Reference Turn"
+          },
+          "similarity": {
+            "type": "integer",
+            "title": "Similarity"
+          },
+          "mean_difference": {
+            "type": "number",
+            "title": "Mean Difference"
+          },
+          "joint_differences": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Joint Differences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn",
+          "reference_turn",
+          "similarity",
+          "mean_difference",
+          "joint_differences"
+        ],
+        "title": "TurnMatch"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -2413,6 +3227,129 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "nullableScore": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 100
+      },
+      "motionDimension": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label",
+          "score",
+          "weight",
+          "metric",
+          "value",
+          "unit",
+          "at_ms",
+          "samples",
+          "reason"
+        ],
+        "properties": {
+          "key": {
+            "enum": [
+              "timing",
+              "transition",
+              "legs",
+              "trunk"
+            ]
+          },
+          "label": {
+            "$ref": "#/components/schemas/text"
+          },
+          "score": {
+            "$ref": "#/components/schemas/nullableScore"
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "metric": {
+            "$ref": "#/components/schemas/text"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "%",
+              "°"
+            ]
+          },
+          "at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "motionScores": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "total",
+          "action",
+          "skeleton",
+          "active_weight",
+          "dimensions",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/nullableScore"
+          },
+          "action": {
+            "$ref": "#/components/schemas/nullableScore"
+          },
+          "skeleton": {
+            "$ref": "#/components/schemas/nullableScore"
+          },
+          "active_weight": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/motionDimension"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "id": {
         "type": "string",
@@ -2450,6 +3387,12 @@
             "additionalProperties": false,
             "minProperties": 1,
             "properties": {
+              "left_ankle": {
+                "$ref": "#/components/schemas/angle"
+              },
+              "right_ankle": {
+                "$ref": "#/components/schemas/angle"
+              },
               "left_knee": {
                 "$ref": "#/components/schemas/angle"
               },
@@ -2594,8 +3537,12 @@
           "mode": {
             "enum": [
               "fused",
-              "vision_only"
+              "vision_only",
+              "motion"
             ]
+          },
+          "scorecard": {
+            "$ref": "#/components/schemas/motionScores"
           },
           "duration_ms": {
             "type": "integer",
@@ -2643,6 +3590,38 @@
             "$ref": "#/components/schemas/text"
           }
         },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "motion"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "scorecard"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "vision_only"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "scorecard"
+                ]
+              }
+            }
+          }
+        ],
         "if": {
           "properties": {
             "mode": {

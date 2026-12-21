@@ -1,9 +1,11 @@
 """Original media lifecycle, authorization and stable analysis resource IDs."""
 
 import hashlib
+import json
 import os
 import re
 import time
+import zlib
 from pathlib import Path
 
 from sqlalchemy import delete, select, update
@@ -22,12 +24,27 @@ from coach.services.common import (
     timestamp,
     uid,
 )
-from coach.storage.tables import Analysis, CheckIn, Conversation, Plan, Report
+from coach.storage.tables import (
+    Analysis,
+    CheckIn,
+    Conversation,
+    MotionTrack,
+    Plan,
+    Report,
+)
 
 ACTIVE = ("queued", "running", "uploaded")
 
 
 def allowed(config, args):
+    if args.analysis_mode == "motion":
+        if not args.allow_local_analysis:
+            raise CoachError(403, "CONSENT_REQUIRED", "请先确认有权处理此视频")
+        if not config.local_motion_enabled or not config.pose_ready:
+            raise CoachError(503, "POSE_UNAVAILABLE", "本地骨架分析暂不可用")
+        if args.use_mimo and not config.text_ready:
+            raise unavailable()
+        return
     if not args.allow_cloud_frames:
         raise CoachError(403, "CONSENT_REQUIRED", "请先确认有权上传并授权处理必要的关键帧")
     skill = f"{args.ski_type}:{args.discipline}"
@@ -41,8 +58,8 @@ def allowed(config, args):
 
 def copy_upload(config, stream, filename):
     suffix = Path(filename or "").suffix.lower()
-    if suffix not in (".mp4", ".mov"):
-        raise CoachError(415, "UNSUPPORTED_FILE", "支持 MP4 或 MOV 文件")
+    if suffix not in (".mp4", ".mov", ".webm"):
+        raise CoachError(415, "UNSUPPORTED_FILE", "支持 MP4、MOV 或 WebM 文件")
     config.media.mkdir(parents=True, exist_ok=True, mode=0o700)
     storage_key = uid() + suffix
     temp = config.media / (storage_key + ".part")
@@ -50,8 +67,14 @@ def copy_upload(config, stream, filename):
     try:
         with temp.open("xb") as dest:
             while chunk := stream.read(256 * 1024):
-                if not size and (len(chunk) < 12 or chunk[4:8] != b"ftyp"):
-                    raise CoachError(415, "UNSUPPORTED_FILE", "文件内容不是有效的 MP4 或 MOV")
+                if not size:
+                    valid_header = (
+                        chunk.startswith(b"\x1a\x45\xdf\xa3") and b"webm" in chunk[:256]
+                        if suffix == ".webm"
+                        else len(chunk) >= 12 and chunk[4:8] == b"ftyp"
+                    )
+                    if not valid_header:
+                        raise CoachError(415, "UNSUPPORTED_FILE", "文件头与所选视频格式不符")
                 size += len(chunk)
                 if size > MAX_UPLOAD:
                     raise CoachError(413, "TOO_LARGE", "视频请控制在 50 MiB 以内")
@@ -71,6 +94,15 @@ def view(config, a, report=None):
     active = a.status in ACTIVE
     return {
         "analysis_id": a.id,
+        "analysis_mode": a.analysis_mode,
+        "use_mimo": a.use_mimo,
+        "template_name": a.template_name,
+        "progress": 100 if a.status == "succeeded" else a.progress or 0,
+        "skeleton_available": bool(
+            a.skeleton_key
+            and a.media_expires_at > time.time()
+            and (config.media / a.skeleton_key).is_file()
+        ),
         "status": a.status,
         "stage": a.stage,
         "ski_type": a.ski_type,
@@ -100,6 +132,8 @@ def revoke(db, a, now):
     a.deleted_at, a.status, a.updated_at = now, "cancelled", now
     a.media_expires_at, a.lease_token, a.lease_until = now, None, 0
     a.focus, a.error, a.guidance = "", None, None
+    a.template_name = None
+    db.execute(delete(MotionTrack).where(MotionTrack.owner_id == owner, MotionTrack.analysis_id == aid))
     db.execute(delete(Report).where(Report.owner_id == owner, Report.analysis_id == aid))
     for c in db.scalars(
         select(Conversation).where(Conversation.owner_id == owner, Conversation.analysis_id == aid)
@@ -111,6 +145,9 @@ def revoke(db, a, now):
     )
     for child in children:
         child.previous_analysis_id = None
+        track = db.get(MotionTrack, child.id)
+        if track:
+            track.summary = {**track.summary, "comparison": None}
         db.execute(update(Report).where(Report.analysis_id == child.id).values(review=None))
     for plan in db.scalars(select(Plan).where(Plan.owner_id == owner)):
         if (
@@ -169,10 +206,12 @@ class AnalysisService:
                     media_key=media_key,
                     media_expires_at=now + self.config.media_hours * 3600,
                     consent_at=now,
-                    consent_version="frames-v1",
+                    consent_version=("motion-summary-v1" if args.use_mimo else "motion-local-v1")
+                    if args.analysis_mode == "motion"
+                    else "frames-v1",
                     status="uploaded" if legacy else "queued",
                     stage="upload" if legacy else "queue",
-                    **args.model_dump(exclude={"allow_cloud_frames"}),
+                    **args.model_dump(exclude={"allow_cloud_frames", "allow_local_analysis"}),
                 )
                 db.add(a)
                 commit_key(entry, a.id)
@@ -187,18 +226,23 @@ class AnalysisService:
         with self.database.write() as db:
             a = owned(db, Analysis, owner, aid, True)
             if a.status == "uploaded":
-                if f"{a.ski_type}:{a.discipline}" not in self.config.available_skills():
+                if a.analysis_mode == "motion":
+                    if not self.config.local_motion_enabled or not self.config.pose_ready:
+                        raise CoachError(503, "POSE_UNAVAILABLE", "本地骨架分析暂不可用")
+                elif f"{a.ski_type}:{a.discipline}" not in self.config.available_skills():
                     raise unavailable(True)
                 if a.media_expires_at <= time.time():
                     raise conflict("视频已过期，请重新上传")
                 a.updated_at, a.status, a.stage = time.time(), "queued", "queue"
             return view(self.config, a)
 
-    def list(self, owner, cursor=0, limit=20, ski_type=None):
+    def list(self, owner, cursor=0, limit=20, ski_type=None, templates_only=False):
         with self.database.session() as db:
             query = select(Analysis).where(Analysis.owner_id == owner, Analysis.deleted_at.is_(None))
             if ski_type:
                 query = query.where(Analysis.ski_type == ski_type)
+            if templates_only:
+                query = query.where(Analysis.template_name.is_not(None))
             rows, nxt = page(db, query, Analysis, cursor, limit)
             return {"items": [view(self.config, a) for a in rows], "next_cursor": nxt}
 
@@ -212,11 +256,44 @@ class AnalysisService:
         with self.database.session() as db:
             return report_for(db, owner, aid).document
 
-    def media(self, owner, aid):
+    def template(self, owner, aid, name):
+        with self.database.write() as db:
+            job = owned(db, Analysis, owner, aid, True)
+            if name:
+                doc = report_for(db, owner, aid).document
+                if doc.get("scorecard", {}).get("total") is None:
+                    raise conflict("当前片段证据不足，无法作为对照模板")
+                if job.camera_view == "unknown" or (
+                    job.ski_type == "snowboard" and job.stance == "unknown"
+                ):
+                    raise conflict("请用明确机位和站姿的片段建立模板")
+                track = db.get(MotionTrack, aid)
+                if not track or not any(s["complete"] for s in track.segments):
+                    raise conflict("至少需要一个完整弯段作为参照")
+            job.template_name = name
+            return view(
+                self.config, job, db.scalar(select(Report).filter_by(analysis_id=aid, owner_id=owner))
+            )
+
+    def motion(self, owner, aid):
+        with self.database.session() as db:
+            report_for(db, owner, aid)
+            track = db.scalar(select(MotionTrack).filter_by(owner_id=owner, analysis_id=aid))
+            if not track:
+                raise CoachError(404, "NO_MOTION", "当前报告没有骨架轨迹")
+            return {
+                "analysis_id": aid,
+                "summary": track.summary,
+                "segments": track.segments,
+                "frames": json.loads(zlib.decompress(track.frames)),
+            }
+
+    def media(self, owner, aid, *, skeleton=False):
         with self.database.session() as db:
             a = owned(db, Analysis, owner, aid)
-            if a.media_key and a.media_expires_at > time.time():
-                path = self.config.media / a.media_key
+            key = a.skeleton_key if skeleton else a.media_key
+            if key and a.media_expires_at > time.time():
+                path = self.config.media / key
                 if path.is_file():
                     return path
             raise CoachError(410, "MEDIA_EXPIRED", "原片已过期，仍可阅读已生成的报告")

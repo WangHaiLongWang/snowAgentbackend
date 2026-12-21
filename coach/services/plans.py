@@ -144,12 +144,17 @@ class PlanService:
                 if report.document["ski_type"] != body.ski_type:
                     raise invalid("板型与所选分析不一致")
                 main_drill = report.document["findings"][0]["drill"]["drill_id"]
-                if options[0]["drill_id"] != "ground_01":
+                if main_drill == "ground_01":
+                    options = eligible(body.ski_type, body.skill_level, "公园")
+                elif options[0]["drill_id"] != "ground_01":
                     options = [pick(options, main_drill)]
                 review = report.review
             context = {
                 "学员自述": body.model_dump(exclude={"previous_plan_id", "analysis_id"}),
                 "首要观察": report.document["findings"][0] if report else None,
+                "运动一致性（只参考可测分项，不用于定级）": report.document.get("scorecard")
+                if report
+                else None,
                 "复测": review,
                 "此前打卡": feedback,
                 "练习库": options,

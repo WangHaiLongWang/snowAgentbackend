@@ -29,6 +29,7 @@ class Coach:
         return {
             "text": c.text_ready,
             "video": bool(approved and worker),
+            "local_motion": bool(c.local_motion_enabled and c.pose_ready and worker),
             "worker": worker,
             "pose": c.pose_ready,
             "vision_verified": c.vision_ready,

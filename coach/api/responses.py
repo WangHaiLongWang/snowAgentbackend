@@ -6,7 +6,7 @@ from typing import Generic, Literal, TypeVar
 from pydantic import BaseModel
 
 from coach.config import API, ROOT
-from coach.domain.contracts import CheckInput, Level, SkiType
+from coach.domain.contracts import CheckInput, Discipline, Level, SkiType
 
 Item = TypeVar("Item")
 
@@ -24,6 +24,7 @@ class SessionInfo(BaseModel):
 class Capabilities(BaseModel):
     text: bool
     video: bool
+    local_motion: bool
     worker: bool
     pose: bool
     vision_verified: bool
@@ -131,6 +132,89 @@ class TrainingPlan(PlanSummary):
     prompt_version: str
 
 
+class JointSummary(BaseModel):
+    count: int
+    min: float | None
+    max: float | None
+    avg: float | None
+
+
+class MotionFrame(BaseModel):
+    frame_index: int
+    t_ms: int
+    status: Literal["valid", "partial", "missing", "blurred", "multiple"]
+    quality: float
+    lean: float | None
+    inclination: float | None
+    inclination_source: str | None
+    foot_axis: float | None
+    angles: dict[str, float]
+    points: dict[str, list[float]]
+
+
+class Turn(BaseModel):
+    number: int
+    run: int
+    start_ms: int
+    end_ms: int
+    peak_ms: int
+    start_frame: int
+    end_frame: int
+    direction: Literal["left", "right", "flex", "extend"]
+    edge: Literal["unknown", "heel_estimate", "toe_estimate"]
+    complete: bool
+    samples: int
+    peak_inclination: float
+    skeleton_score: int | None
+    stats: dict[str, JointSummary]
+
+
+class TurnMatch(BaseModel):
+    turn: int
+    reference_turn: int
+    similarity: int
+    mean_difference: float
+    joint_differences: dict[str, float]
+
+
+class MotionComparison(BaseModel):
+    similarity: int | None
+    matches: list[TurnMatch]
+    reason: str | None
+
+
+class CoachAssessment(BaseModel):
+    model: str
+    score: int
+    dimension: str
+    at_ms: int
+    explanation: str
+    practice: str
+
+
+class MotionSummary(BaseModel):
+    fps: float
+    duration_ms: int
+    source_frames: int
+    sampled_frames: int
+    valid_frames: int
+    coverage: float
+    mean_quality: float
+    frame_counts: dict[str, int]
+    stats: dict[str, JointSummary]
+    excursion: dict[str, float | None]
+    comparison: MotionComparison | None
+    ai: CoachAssessment | None
+    ai_status: Literal["not_requested", "unavailable", "insufficient", "ok"]
+
+
+class MotionReport(BaseModel):
+    analysis_id: str
+    summary: MotionSummary
+    segments: list[Turn]
+    frames: list[MotionFrame]
+
+
 class ErrorInfo(BaseModel):
     code: str
     message: str
@@ -141,10 +225,15 @@ class Analysis(BaseModel):
     analysis_id: str
     status: Literal["uploaded", "queued", "running", "succeeded", "needs_reshoot", "cancelled", "failed"]
     stage: str
+    analysis_mode: Literal["coach", "motion"]
+    use_mimo: bool
+    progress: int
+    skeleton_available: bool
+    template_name: str | None
     ski_type: SkiType
     skill_level: Level
     focus: str
-    discipline: str
+    discipline: Discipline
     camera_view: str
     stance: str
     created_at: str
@@ -214,8 +303,14 @@ def describe_contract(app):
                 "description": "Private media",
                 "content": {
                     mime: {"schema": {"type": "string", "format": "binary"}}
-                    for mime in ("video/mp4", "video/quicktime")
+                    for mime in ("video/mp4", "video/quicktime", "video/webm")
                 },
+            }
+        skeleton = doc["paths"][API + "/analyses/{aid}/skeleton-video"]["get"]
+        for code in ("200", "206"):
+            skeleton["responses"][code] = {
+                "description": "Private skeletal overlay",
+                "content": {"video/mp4": {"schema": {"type": "string", "format": "binary"}}},
             }
         return doc
 

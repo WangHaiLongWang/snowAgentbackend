@@ -23,6 +23,7 @@ from coach.storage.tables import (
     CheckIn,
     Conversation,
     Message,
+    MotionTrack,
     Plan,
     Profile,
     RequestKey,
@@ -84,6 +85,15 @@ def report_context(db, owner, analysis_id, finding_id):
         "findings": findings,
         "evidence": [e for e in doc["evidence"] if e["frame_id"] in selected],
     }
+    if doc.get("scorecard"):
+        track = db.scalar(select(MotionTrack).filter_by(analysis_id=analysis_id, owner_id=owner))
+        if track:
+            report["运动摘要"] = {
+                "完整段数": sum(s["complete"] for s in track.segments),
+                "关节内角幅度P90减P10": track.summary.get("excursion"),
+                "模型复核": track.summary.get("ai"),
+                "同向对照相似度": (track.summary.get("comparison") or {}).get("similarity"),
+            }
     refs = [
         {
             "report_id": doc["report_id"],
@@ -268,7 +278,8 @@ class ChatService:
         try:
             content = self.gateway.invoke(
                 instruction="请用简洁自然的中文回答问题。只依据本次选中的报告讨论个人动作。没有报告时可以一般教学，"
-                "需要分析个人视频时请学员先选一份。涉及动作证据时只引用所给时间。不要输出 JSON。",
+                "需要分析个人视频时请学员先选一份。涉及动作证据时只引用所给时间。运动分是二维一致性指标，"
+                "不能作为考级依据。缺测分项保持未知，不能把动作分当成雪板轨迹、压力、走刃纯度或速度。不要输出 JSON。",
                 context=context,
                 model=model,
             )

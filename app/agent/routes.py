@@ -114,6 +114,9 @@ def upload_video():
         focus=request.form.get("focus", "连续转弯"),
         camera_view=request.form.get("camera_view", "unknown"),
         allow_cloud_frames=request.form.get("allow_cloud_frames", False),
+        analysis_mode=request.form.get("analysis_mode", "coach"),
+        allow_local_analysis=request.form.get("allow_local_analysis", False),
+        use_mimo=request.form.get("use_mimo", False),
         stance=request.form.get("stance", "unknown"),
         discipline=request.form.get("discipline", "turns"),
     )
@@ -129,7 +132,7 @@ def legacy_status(job):
         "succeeded": "completed",
     }.get(job["status"], "error")
     text = job["guidance"] or (job["error"] or {}).get("message") or job["stage"]
-    return {"task_id": job["analysis_id"], "status": status, "message": text}
+    return {"task_id": job["analysis_id"], "status": status, "message": text, "progress": job["progress"]}
 
 
 @bp.post("/analysis/process/<task_id>")
@@ -153,7 +156,7 @@ def get_analysis_result(task_id):
             "improvement_suggestions": "\n".join(f["cue"] for f in doc["findings"]),
             "learning_plan": doc["next_skill"],
             "safety_tips": doc["safety"],
-            "overall_rating": None,
+            "overall_rating": doc.get("scorecard", {}).get("total"),
         }
     return jsonify(data)
 

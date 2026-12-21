@@ -64,6 +64,7 @@ class Settings:
     vision_base: str = ""
     vision_model: str = ""
     video_enabled: bool = False
+    local_motion_enabled: bool = False
     released_skills: tuple = ()
     qualitative_skills: tuple = ()
     session_days: int = 30
@@ -171,6 +172,7 @@ def settings(env=None):
         vision_model=get("VISION_MODEL") or (model if share_endpoint else ""),
         vision_base=get("OPENAI_BASE_URL" if share_endpoint else "VISION_BASE_URL", "").rstrip("/"),
         video_enabled=flag(get("VIDEO_ANALYSIS_ENABLED")),
+        local_motion_enabled=flag(get("LOCAL_MOTION_ENABLED", "false" if prod else "true")),
         released_skills=split_list(get("VIDEO_REVIEWED_SKILLS", "")),
         qualitative_skills=split_list(get("VISION_ONLY_SKILLS", "")),
         max_daily_calls=int(get("AGENT_DAILY_CALLS", 100)),

@@ -16,7 +16,10 @@ def copy_database(source: Path, destination: Path):
         raise ValueError("Select a valid Agent database and a new destination")
     destination.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        if db.execute("SELECT version_num FROM alembic_version").fetchone() != ("0001_coach",):
+        if db.execute("SELECT version_num FROM alembic_version").fetchone() not in {
+            ("0001_coach",),
+            ("0002_motion",),
+        }:
             raise ValueError("Unexpected schema version")
         os.close(os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         try:

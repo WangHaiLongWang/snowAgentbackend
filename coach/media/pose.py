@@ -1,6 +1,7 @@
 """Per-job MediaPipe Tasks tracking and geometry in pixel coordinates."""
 
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import cv2
@@ -82,7 +83,8 @@ def observation(frame, points):
     return row
 
 
-def track(frames, config, check=lambda: None):
+@contextmanager
+def pose_session(config):
     if not config.pose_ready:
         raise CoachError(503, "POSE_UNAVAILABLE", "姿态模型资源不可用，请联系服务维护人员")
     try:
@@ -96,32 +98,37 @@ def track(frames, config, check=lambda: None):
             min_pose_detection_confidence=0.5,
             min_tracking_confidence=0.5,
         )
-        out = []
         with vision.PoseLandmarker.create_from_options(options) as tracker:
-            for i, frame in enumerate(frames):
-                if i % 20 == 0:
-                    check()
-                if frame.sharpness < 12:
-                    out.append(Observation(frame))
-                    continue
-                rgb = cv2.cvtColor(frame.image(), cv2.COLOR_BGR2RGB)
+
+            def detect(image, t_ms):
+                rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
                 result = tracker.detect_for_video(
-                    mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), frame.t_ms
+                    mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), t_ms
                 )
-                if len(result.pose_landmarks) > 1:
-                    raise Reshoot("画面包含多位滑行者。请裁剪为单人片段，避免人物交叉。")
-                points = (
+                return [
                     [
                         {"x": p.x, "y": p.y, "visibility": p.visibility or 0, "presence": p.presence or 0}
-                        for p in result.pose_landmarks[0]
+                        for p in pose
                     ]
-                    if result.pose_landmarks
-                    else []
-                )
-                out.append(observation(frame, points))
-        return out
-    except (ImportError, ValueError, OSError, RuntimeError, cv2.error):
-        raise CoachError(503, "POSE_UNAVAILABLE", "姿态分析服务暂不可用") from None
+                    for pose in result.pose_landmarks
+                ]
+
+            yield detect
+    except (ImportError, RuntimeError) as exc:
+        raise CoachError(503, "POSE_UNAVAILABLE", "姿态分析服务暂不可用") from exc
+
+
+def track(frames, config, check=lambda: None):
+    out = []
+    with pose_session(config) as detect:
+        for i, frame in enumerate(frames):
+            if i % 20 == 0:
+                check()
+            poses = detect(frame.image(), frame.t_ms) if frame.sharpness >= 12 else []
+            if len(poses) > 1:
+                raise Reshoot("画面包含多位滑行者。请裁剪为单人片段，避免人物交叉。")
+            out.append(observation(frame, poses[0] if poses else []))
+    return out
 
 
 def person_boxes(frames, check=lambda: None):

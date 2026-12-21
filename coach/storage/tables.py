@@ -66,6 +66,11 @@ class Analysis(Owned, Base):
     media_expires_at: Mapped[float]
     consent_at: Mapped[float]
     consent_version: Mapped[str]
+    analysis_mode: Mapped[str] = mapped_column(default="coach", server_default="coach")
+    use_mimo: Mapped[bool] = mapped_column(default=False, server_default="0")
+    progress: Mapped[int] = mapped_column(default=0, server_default="0")
+    skeleton_key: Mapped[str | None]
+    template_name: Mapped[str | None] = mapped_column(String(80))
     ski_type: Mapped[str]
     skill_level: Mapped[str]
     focus: Mapped[str]
@@ -87,6 +92,16 @@ class Analysis(Owned, Base):
         Index("ix_analysis_ready", "status", "next_run_at"),
         Index("ix_analysis_history", "owner_id", "created_at"),
     )
+
+
+class MotionTrack(Owned, Base):
+    __tablename__ = "motion_tracks"
+    analysis_id: Mapped[str] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), primary_key=True
+    )
+    summary: Mapped[dict]
+    segments: Mapped[list]
+    frames: Mapped[bytes] = mapped_column(deferred=True)
 
 
 class Report(Owned, Base):

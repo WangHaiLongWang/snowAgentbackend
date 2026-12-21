@@ -2,7 +2,7 @@
 
 from coach.domain.contracts import invalid
 
-DRILL_VERSION = "snow-1"
+DRILL_VERSION = "snow-2"
 LEVELS = ("beginner", "intermediate", "advanced", "expert")
 
 
@@ -105,6 +105,31 @@ CATALOG = {
         ),
     ],
 }
+CATALOG["ski"].append(
+    (
+        1,
+        drill(
+            "ski_short_01",
+            "双板窄走廊节奏弯",
+            EASY,
+            "每组连续六弯，做两组，组间看回放",
+            "两组都能用双腿连续引导转向，弯宽接近，并能按计划结束滑行",
+        ),
+    )
+)
+CATALOG["snowboard"].append(
+    (
+        1,
+        drill(
+            "board_short_01",
+            "单板控速搓雪小回转",
+            EASY,
+            "先做六个中弯，再保持控速做六个短弯",
+            "脚尖刃和脚跟刃均能平顺收尾，换弯不靠突然横甩，随时可以停住",
+        ),
+    )
+)
+
 GROUND = drill(
     "ground_01",
     "地面平衡与退出路线复核",

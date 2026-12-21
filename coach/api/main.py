@@ -27,9 +27,11 @@ from coach.domain.contracts import (
     ChatInput,
     CheckInput,
     CoachError,
+    Discipline,
     NewConversation,
     PlanInput,
     SkiType,
+    TemplateInput,
     UploadInput,
     invalid,
 )
@@ -217,9 +219,12 @@ def create_app(database=None, gateway=None):
         skill_level: Annotated[str, Form()],
         focus: Annotated[str, Form()],
         camera_view: Annotated[str, Form()],
-        allow_cloud_frames: Annotated[bool, Form()],
+        allow_cloud_frames: Annotated[bool, Form()] = False,
+        analysis_mode: Annotated[str, Form()] = "coach",
+        allow_local_analysis: Annotated[bool, Form()] = False,
+        use_mimo: Annotated[bool, Form()] = False,
         stance: Annotated[str, Form()] = "unknown",
-        discipline: Annotated[str, Form()] = "turns",
+        discipline: Annotated[Discipline, Form()] = "turns",
         previous_analysis_id: Annotated[str | None, Form()] = None,
     ):
         try:
@@ -229,6 +234,9 @@ def create_app(database=None, gateway=None):
                 focus=focus,
                 camera_view=camera_view,
                 allow_cloud_frames=allow_cloud_frames,
+                analysis_mode=analysis_mode,
+                allow_local_analysis=allow_local_analysis,
+                use_mimo=use_mimo,
                 stance=stance,
                 discipline=discipline,
                 previous_analysis_id=previous_analysis_id,
@@ -238,8 +246,14 @@ def create_app(database=None, gateway=None):
         return coach.analyses.upload(owner, video.file, video.filename, args, key)
 
     @app.get(API + "/analyses", response_model=out.Page[out.Analysis])
-    def analyses(owner: Owner, cursor: Cursor = 0, limit: Limit = 20, ski_type: SkiType | None = None):
-        return coach.analyses.list(owner, cursor, limit, ski_type)
+    def analyses(
+        owner: Owner,
+        cursor: Cursor = 0,
+        limit: Limit = 20,
+        ski_type: SkiType | None = None,
+        templates_only: bool = False,
+    ):
+        return coach.analyses.list(owner, cursor, limit, ski_type, templates_only)
 
     @app.get(API + "/analyses/{aid}", response_model=out.Analysis)
     def status(owner: Owner, aid: str):
@@ -252,7 +266,22 @@ def create_app(database=None, gateway=None):
     @app.get(API + "/analyses/{aid}/media")
     def media(owner: Owner, aid: str):
         path = coach.analyses.media(owner, aid)
-        return FileResponse(path, media_type="video/mp4" if path.suffix == ".mp4" else "video/quicktime")
+        return FileResponse(
+            path,
+            media_type={".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}[path.suffix],
+        )
+
+    @app.get(API + "/analyses/{aid}/motion", response_model=out.MotionReport)
+    def motion(owner: Owner, aid: str):
+        return coach.analyses.motion(owner, aid)
+
+    @app.put(API + "/analyses/{aid}/template", response_model=out.Analysis)
+    def update_template(owner: Owner, aid: str, body: TemplateInput):
+        return coach.analyses.template(owner, aid, body.name)
+
+    @app.get(API + "/analyses/{aid}/skeleton-video")
+    def skeleton(owner: Owner, aid: str):
+        return FileResponse(coach.analyses.media(owner, aid, skeleton=True), media_type="video/mp4")
 
     @app.delete(API + "/analyses/{aid}", status_code=202)
     def remove(owner: Owner, aid: str):

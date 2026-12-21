@@ -16,7 +16,8 @@
     "ski_type": { "enum": ["ski", "snowboard"] },
     "skill_level": { "enum": ["beginner", "intermediate", "advanced", "expert"] },
     "focus": { "$ref": "#/$defs/text" },
-    "mode": { "enum": ["fused", "vision_only"] },
+    "mode": { "enum": ["fused", "vision_only", "motion"] },
+    "scorecard": { "$ref": "#/$defs/motionScores" },
     "duration_ms": { "type": "integer", "minimum": 1 },
     "pose_coverage": {
       "description": "被选分析区间内有效姿态样本数与应采样数之比。未启用姿态时为 null。",
@@ -47,6 +48,16 @@
     "next_skill": { "$ref": "#/$defs/text" },
     "safety": { "$ref": "#/$defs/text" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "motion" } } },
+      "then": { "required": ["scorecard"] }
+    },
+    {
+      "if": { "properties": { "mode": { "const": "vision_only" } } },
+      "then": { "not": { "required": ["scorecard"] } }
+    }
+  ],
   "if": { "properties": { "mode": { "const": "vision_only" } } },
   "then": {
     "properties": { "evidence": { "items": { "not": { "required": ["angles_2d_deg"] } } } }
@@ -58,6 +69,38 @@
     }
   },
   "$defs": {
+    "nullableScore": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+    "motionDimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "score", "weight", "metric", "value", "unit", "at_ms", "samples", "reason"],
+      "properties": {
+        "key": { "enum": ["timing", "transition", "legs", "trunk"] },
+        "label": { "$ref": "#/$defs/text" },
+        "score": { "$ref": "#/$defs/nullableScore" },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "metric": { "$ref": "#/$defs/text" },
+        "value": { "type": ["number", "null"] },
+        "unit": { "enum": ["%", "°"] },
+        "at_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "samples": { "type": "integer", "minimum": 0 },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "motionScores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "total", "action", "skeleton", "active_weight", "dimensions", "reason"],
+      "properties": {
+        "version": { "type": "string" },
+        "total": { "$ref": "#/$defs/nullableScore" },
+        "action": { "$ref": "#/$defs/nullableScore" },
+        "skeleton": { "$ref": "#/$defs/nullableScore" },
+        "active_weight": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "dimensions": { "type": "array", "items": { "$ref": "#/$defs/motionDimension" }, "minItems": 4, "maxItems": 4 },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$" },
     "text": { "type": "string", "minLength": 1, "maxLength": 600, "pattern": "\\S" },
     "angle": { "type": "number", "minimum": 0, "maximum": 180 },
@@ -74,6 +117,8 @@
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
+            "left_ankle": { "$ref": "#/$defs/angle" },
+            "right_ankle": { "$ref": "#/$defs/angle" },
             "left_knee": { "$ref": "#/$defs/angle" },
             "right_knee": { "$ref": "#/$defs/angle" },
             "left_hip": { "$ref": "#/$defs/angle" },

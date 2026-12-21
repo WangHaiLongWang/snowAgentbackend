@@ -4,7 +4,7 @@
 
 [安装、运行、验证和发布](docs/agent/operations.md) · [OpenAPI 3.1](docs/agent/openapi.json)
 
-新版接口由 [FastAPI](coach/api/main.py) 提供。旧版 [Flask 蓝图](app/agent/routes.py) 调用相同的会话、分析和计划服务。[任务进程](coach/worker.py) 负责媒体分析与过期清理。当前开放文字教练与自述训练计划，真实视频分析默认关闭，须按专项校验授权样片与教练评审结果。
+新版接口由 [FastAPI](coach/api/main.py) 提供。旧版 [Flask 蓝图](app/agent/routes.py) 调用相同的会话、分析和计划服务。[任务进程](coach/worker.py) 负责媒体分析与过期清理。开发环境已开放[本地骨架与动作评分](docs/agent/motion.md)。选择 MiMo 复核时只发送统计摘要。云端画面评价仍需专项评审。
 
 在工作区根目录执行 `./start.ps1` 可启动开发环境。若仅使用此后端仓库，请先在 Python 3.12 虚拟环境运行 `python -m pip install -r requirements-test.txt`、`python -m coach.migrate` 和 `python -m coach.assets`，再分别启动 `python run.py`、`python -m uvicorn coach.api.main:app --port 8000` 与 `python -m coach.worker`。
 

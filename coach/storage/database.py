@@ -36,7 +36,7 @@ class Database:
         try:
             with self.engine.connect() as conn:
                 return (
-                    conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001_coach"
+                    conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002_motion"
                 )
         except SQLAlchemyError:
             return False

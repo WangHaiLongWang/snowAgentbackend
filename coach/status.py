@@ -56,6 +56,7 @@ def inspect_state(db):
         "worker_heartbeat_age_s": round(now - worker.updated_at) if worker else None,
         "text_configured": capabilities["text"],
         "video_enabled": capabilities["video"],
+        "local_motion": capabilities["local_motion"],
         "pose_asset_ok": capabilities["pose"],
         "counts_last_30m": counts,
         "oldest_queue_wait_s": wait,

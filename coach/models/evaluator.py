@@ -152,7 +152,8 @@ def compare(current_job, previous_job, doc, previous):
         matched
         and current_job.camera_view != "unknown"
         and (current_job.ski_type == "ski" or current_job.stance != "unknown")
-        and doc["mode"] == previous["mode"] == "fused"
+        and doc["mode"] == previous["mode"]
+        and doc["mode"] in ("fused", "motion")
         and current["drill"]["drill_id"] == prior["drill"]["drill_id"]
     )
     return {
