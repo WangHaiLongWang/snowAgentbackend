@@ -92,17 +92,12 @@ def probe_workflow(config):
                 c.headers["Idempotency-Key"] = "probe-plan"
                 plan = c.post(
                     API + "/plans",
-                    json={
-                        "ski_type": "snowboard",
-                        "skill_level": "beginner",
-                        "goals": "学习如何低速侧滑并停住",
-                        "sessions_per_week": 2,
-                    },
+                    json={"goals": "学习单板如何低速侧滑并停住"},
                 )
                 plan.raise_for_status()
-                if len(plan.json()["sessions"]) != 2 or plan.json()["drill"]["drill_id"] != "board_stop_01":
+                if not plan.json()["days"] or plan.json()["ski_type"] != "snowboard":
                     raise ValueError("plan")
-                print("structured weekly plan OK", flush=True)
+                print("structured MiMo training days OK", flush=True)
         finally:
             db.engine.dispose()
 

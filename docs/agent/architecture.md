@@ -86,8 +86,8 @@ backend/
 | `POST /conversations/{id}/messages` | `message`，可选 `analysis_id, finding_id` | 200，返回 `message_id, response, citations, created_at`。引用需同时匹配主体和报告 |
 | `GET /conversations/{id}/messages` | `cursor, limit` | 200，返回 `items, next_cursor`，按服务端序号稳定分页 |
 | `DELETE /conversations/{id}/messages` | 当前会话 | 204，清除消息和会话摘要，独立报告与计划保留。页面明确说明删除范围 |
-| `POST /plans`、`GET /plans/{id}` | 创建传 `ski_type, skill_level, goals, sessions_per_week`，可选 `analysis_id, minutes_per_session` | 201 或 200，返回计划、来源、版本、练习与达标条件。无报告时标明依据为自述 |
-| `POST /plans/{id}/check-ins` | `drill_id, attempts, successes, notes`，可选 `analysis_id` | 201，保存训练反馈。复测生成新版本，保留旧计划 |
+| `POST /plans`、`GET /plans/{id}` | 仅必填 `goals`，可选 `analysis_id`、`previous_plan_id` 及板型。兼容旧客户端的水平、周频率、时长参数 | 201 或 200，返回 MiMo 编写的 `days`、自测达标日 `completed_days`、来源、模型和版本。周频率和时长不再控制排课 |
+| `POST /plans/{id}/check-ins` | 传当天的 `days[i].drill_id`、`attempts`、`successes`，可选 `notes`、`analysis_id` | 201，按整轮验收记录自评。之前任一日尚无达标记录时拒绝跳日打卡。复测生成新版本，保留旧计划 |
 
 板型统一为 `ski`（双板）或 `snowboard`（单板），水平为 `beginner / intermediate / advanced / expert`。兼容层映射现有中文选项。单板站姿允许 `regular / goofy / unknown`。拍摄位置、动作意图与用户自评单独保存，不能转化成模型已确认的事实。
 
@@ -171,7 +171,7 @@ Agent 使用独立 `AGENT_DATABASE_URL`，本地数据目录通过 `AGENT_MEDIA_
 | `src/views/agent/VideoUpload.vue` | 采集板型、目标、站姿、拍摄角度和处理授权。用上传字节进度，后台仅展示真实阶段。一次请求结束后再轮询，按建议间隔退避，卸载时释放定时器、请求和对象 URL |
 | `src/stores/agent.ts`、`src/views/agent/AnalysisReport.vue` | 记录任务、会话和报告关联，刷新按 ID 重取。优先显示首要问题，点击证据将播放器跳到 `t_ms / 1000`。保留“就此追问”和“加入训练计划”操作 |
 | `Chat.vue`、`ResortDetail.vue` | 嵌入式与独立聊天共用会话。模型列表读取能力接口，显示真实服务名，隐藏未配置选项。显示引用、服务端时间、重试和切换报告操作 |
-| `LearningPlan.vue` | 预填当前报告的板型和目标，可修改雪天与时长。显示来源、每次练习、完成标准、打卡和再上传入口。保留文本下载 |
+| `LearningPlan.vue` | 只填目标即可生成。报告或旧计划可提供板型和练习依据。按训练日展示先修能力、自测、禁止尝试条件、步骤、验收和退阶。保留文本下载、打卡和复测 |
 
 ## 6. 配置、运行与回退
 

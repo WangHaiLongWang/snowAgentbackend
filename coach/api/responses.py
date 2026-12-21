@@ -6,7 +6,7 @@ from typing import Generic, Literal, TypeVar
 from pydantic import BaseModel
 
 from coach.config import API, ROOT
-from coach.domain.contracts import CheckInput, Discipline, Level, SkiType
+from coach.domain.contracts import CheckInput, Discipline, Level, SkiType, TrainingDay
 
 Item = TypeVar("Item")
 
@@ -107,18 +107,21 @@ class Comparison(BaseModel):
 class ArchivedPlan(PlanSummary):
     needs_review: Literal[True]
     previous_plan_id: str | None
-    skill_level: Level
-    sessions_per_week: int
-    minutes_per_session: int
+    skill_level: Level | None = None
+    sessions_per_week: int | None = None
+    minutes_per_session: int | None = None
     check_ins: list[Feedback]
 
 
 class TrainingPlan(PlanSummary):
     needs_review: Literal[False]
     previous_plan_id: str | None
-    skill_level: Level
-    sessions_per_week: int
-    minutes_per_session: int
+    skill_level: Level | None = None
+    sessions_per_week: int | None = None
+    minutes_per_session: int | None = None
+    days: list[TrainingDay] | None = None
+    model: str | None = None
+    completed_days: list[int] = []
     check_ins: list[Feedback]
     source: Literal["self_report", "report"]
     cue: str

@@ -1668,21 +1668,42 @@
             "title": "Previous Plan Id"
           },
           "skill_level": {
-            "type": "string",
-            "enum": [
-              "beginner",
-              "intermediate",
-              "advanced",
-              "expert"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced",
+                  "expert"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Skill Level"
           },
           "sessions_per_week": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Sessions Per Week"
           },
           "minutes_per_session": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Minutes Per Session"
           },
           "check_ins": {
@@ -1703,9 +1724,6 @@
           "needs_review",
           "analysis_id",
           "previous_plan_id",
-          "skill_level",
-          "sessions_per_week",
-          "minutes_per_session",
           "check_ins"
         ],
         "title": "ArchivedPlan"
@@ -2786,42 +2804,69 @@
       },
       "PlanInput": {
         "properties": {
-          "ski_type": {
-            "type": "string",
-            "enum": [
-              "ski",
-              "snowboard"
-            ],
-            "title": "Ski Type"
-          },
-          "skill_level": {
-            "type": "string",
-            "enum": [
-              "beginner",
-              "intermediate",
-              "advanced",
-              "expert"
-            ],
-            "title": "Skill Level"
-          },
           "goals": {
             "type": "string",
             "maxLength": 400,
             "minLength": 1,
             "title": "Goals"
           },
+          "ski_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ski",
+                  "snowboard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ski Type"
+          },
+          "skill_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced",
+                  "expert"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Level"
+          },
           "sessions_per_week": {
-            "type": "integer",
-            "maximum": 7.0,
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 7.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Sessions Per Week"
           },
           "minutes_per_session": {
-            "type": "integer",
-            "maximum": 180.0,
-            "minimum": 15.0,
-            "title": "Minutes Per Session",
-            "default": 30
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 180.0,
+                "minimum": 15.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Per Session"
           },
           "analysis_id": {
             "anyOf": [
@@ -2851,10 +2896,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "ski_type",
-          "skill_level",
-          "goals",
-          "sessions_per_week"
+          "goals"
         ],
         "title": "PlanInput"
       },
@@ -3003,6 +3045,94 @@
         ],
         "title": "TemplateInput"
       },
+      "TrainingDay": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Title"
+          },
+          "prerequisite": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Prerequisite"
+          },
+          "readiness_test": {
+            "type": "string",
+            "maxLength": 220,
+            "minLength": 5,
+            "title": "Readiness Test"
+          },
+          "warning": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 5,
+            "title": "Warning"
+          },
+          "terrain": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Terrain"
+          },
+          "steps": {
+            "items": {
+              "type": "string",
+              "maxLength": 180,
+              "minLength": 4
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Steps"
+          },
+          "success_criterion": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 6,
+            "title": "Success Criterion"
+          },
+          "regress": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 4,
+            "title": "Regress"
+          },
+          "stop_if": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 4,
+            "title": "Stop If"
+          },
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "drill_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Drill Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "prerequisite",
+          "readiness_test",
+          "warning",
+          "terrain",
+          "steps",
+          "success_criterion",
+          "regress",
+          "stop_if",
+          "day",
+          "drill_id"
+        ],
+        "title": "TrainingDay"
+      },
       "TrainingPlan": {
         "properties": {
           "plan_id": {
@@ -3057,22 +3187,76 @@
             "title": "Previous Plan Id"
           },
           "skill_level": {
-            "type": "string",
-            "enum": [
-              "beginner",
-              "intermediate",
-              "advanced",
-              "expert"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced",
+                  "expert"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Skill Level"
           },
           "sessions_per_week": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Sessions Per Week"
           },
           "minutes_per_session": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Minutes Per Session"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TrainingDay"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "completed_days": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Completed Days",
+            "default": []
           },
           "check_ins": {
             "items": {
@@ -3144,9 +3328,6 @@
           "needs_review",
           "analysis_id",
           "previous_plan_id",
-          "skill_level",
-          "sessions_per_week",
-          "minutes_per_session",
           "check_ins",
           "source",
           "cue",

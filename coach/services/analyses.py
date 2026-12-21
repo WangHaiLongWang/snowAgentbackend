@@ -158,6 +158,7 @@ def revoke(db, a, now):
             plan.document = {
                 k: plan.document[k]
                 for k in ("ski_type", "skill_level", "goals", "sessions_per_week", "minutes_per_session")
+                if k in plan.document
             }
     db.execute(
         update(CheckIn)

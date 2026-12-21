@@ -183,9 +183,9 @@ def clear_chat_history(user_id):
 def generate_plan():
     data = parse()
     args = PlanInput(
-        **skill(data),
-        goals=data.get("goals", "提高技术水平"),
-        sessions_per_week=data.get("sessions_per_week", 2),
+        ski_type=skill(data)["ski_type"] if "ski_type" in data else None,
+        skill_level=skill(data)["skill_level"] if "skill_level" in data else None,
+        goals=data.get("goals", ""),
         analysis_id=data.get("analysis_id"),
     )
     doc = g.coach.plans.create(g.owner, args, g.key)

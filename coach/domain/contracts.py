@@ -114,12 +114,34 @@ class TemplateInput(Contract):
     name: str | None = Field(min_length=1, max_length=80)
 
 
-class PlanInput(Skill):
+class PlanInput(Contract):
     goals: str = Field(min_length=1, max_length=400)
-    sessions_per_week: int = Field(ge=1, le=7, strict=True)
-    minutes_per_session: int = Field(default=30, ge=15, le=180, strict=True)
+    ski_type: SkiType | None = None
+    # Accepted for clients predating training days. Never infer ability from a default.
+    skill_level: Level | None = None
+    sessions_per_week: int | None = Field(default=None, ge=1, le=7, strict=True)
+    minutes_per_session: int | None = Field(default=None, ge=15, le=180, strict=True)
     analysis_id: Identifier | None = None
     previous_plan_id: Identifier | None = None
+
+
+class DayLesson(Contract):
+    title: str = Field(min_length=2, max_length=60)
+    prerequisite: str = Field(min_length=3, max_length=180)
+    readiness_test: str = Field(min_length=5, max_length=220)
+    warning: str = Field(min_length=5, max_length=180)
+    terrain: str = Field(min_length=2, max_length=100)
+    steps: list[Annotated[str, StringConstraints(min_length=4, max_length=180)]] = Field(
+        min_length=2, max_length=4
+    )
+    success_criterion: str = Field(min_length=6, max_length=240)
+    regress: str = Field(min_length=4, max_length=200)
+    stop_if: str = Field(min_length=4, max_length=160)
+
+
+class TrainingDay(DayLesson):
+    day: int
+    drill_id: Identifier
 
 
 class CheckInput(Contract):

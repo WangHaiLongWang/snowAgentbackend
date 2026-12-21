@@ -60,13 +60,32 @@ class LocalReplies:
                 ensure_ascii=False,
             )
         if "练习库" in kwargs["context"]:
+            context = kwargs["context"]
+            board = context["指定板型"] or ("snowboard" if "单板" in context["学习目标"] else "ski")
+            prefix = "board_" if board == "snowboard" else "ski_"
+            key = next(
+                d["drill_id"] for d in context["练习库"] if d["drill_id"].startswith(("ground_", prefix))
+            )
             return json.dumps(
                 {
-                    "drill_id": kwargs["context"]["练习库"][0]["drill_id"],
-                    "cue": "保持节奏",
-                    "reason": "先掌握基础动作",
-                    "progress": "重复练习",
-                    "regress": "换更缓的坡",
+                    "ski_type": board,
+                    "drill_id": key,
+                    "reason": "先掌握基础动作。",
+                    "progress": "重复练习。",
+                    "days": [
+                        {
+                            "title": title,
+                            "prerequisite": "能够平稳站立",
+                            "readiness_test": "平地站稳后保持五秒",
+                            "warning": "未稳定前不要尝试下一动作",
+                            "terrain": "教练陪同的安全平地",
+                            "steps": ["平地确认退出路线", title + "三次"],
+                            "success_criterion": "连续三次平稳完成并保持平衡",
+                            "regress": "回到平地静止站立",
+                            "stop_if": "出现疼痛或失控时立即停下",
+                        }
+                        for title in ("平地平衡检查", "左右重心移动")
+                    ],
                 }
             )
         return "先练习低速安全停车。"

@@ -113,7 +113,9 @@ def training_context(db, owner, ski_type, analysis_id):
     profile = db.scalar(select(Profile).where(Profile.owner_id == owner, Profile.ski_type == ski_type))
     context = {}
     if profile:
-        context["自述"] = {"板型": profile.ski_type, "水平": profile.level, "目标": profile.goals}
+        context["自述"] = {"板型": profile.ski_type, "目标": profile.goals}
+        if profile.level != "unknown":
+            context["自述"]["水平"] = profile.level
     plan = db.scalar(
         select(Plan)
         .where(
@@ -126,7 +128,12 @@ def training_context(db, owner, ski_type, analysis_id):
         .limit(1)
     )
     if plan:
-        context["训练计划"] = plan.document["drill"]
+        days = plan.document.get("days") or []
+        context["训练计划"] = [
+            {key: day[key] for key in ("day", "title", "prerequisite", "success_criterion", "warning")}
+            for day in days
+        ] or plan.document["drill"]
+        day_numbers = {day["drill_id"]: day["day"] for day in days}
         feedback = db.scalars(
             select(CheckIn)
             .where(CheckIn.owner_id == owner, CheckIn.plan_id == plan.id)
@@ -134,7 +141,8 @@ def training_context(db, owner, ski_type, analysis_id):
             .limit(3)
         )
         context["自述练习"] = [
-            {"尝试次数": r.attempts, "完成次数": r.successes, "备注": r.notes} for r in feedback
+            {"训练日": day_numbers.get(r.drill_id), "尝试次数": r.attempts, "完成次数": r.successes, "备注": r.notes}
+            for r in feedback
         ]
     return context
 

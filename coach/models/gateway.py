@@ -27,7 +27,7 @@ class Gateway:
         self.config = config
         self._client = lru_cache(maxsize=8)(self._client)
 
-    def _client(self, model, vision):
+    def _client(self, model, vision, training=False):
         from langchain_openai import ChatOpenAI
 
         c = self.config
@@ -36,12 +36,12 @@ class Gateway:
             base_url=c.vision_base if vision else c.chat_base,
             model=model,
             max_retries=0,
-            timeout=50,
-            temperature=0.15 if vision else 0.45,
-            max_tokens=3200,
+            timeout=80 if training else 50,
+            temperature=0.15 if vision else 0.3 if training else 0.45,
+            max_tokens=6200 if training else 3200,
         )
 
-    def invoke(self, *, instruction, context, model=None, frames=None, system=SYSTEM):
+    def invoke(self, *, instruction, context, model=None, frames=None, system=SYSTEM, training=False):
         from httpx import HTTPError
         from langchain_core.messages import HumanMessage, SystemMessage
         from langsmith import tracing_context
@@ -67,7 +67,7 @@ class Gateway:
             )
         start = time.monotonic()
         try:
-            client = self._client(model, vision)
+            client = self._client(model, vision, True) if training else self._client(model, vision)
             with tracing_context(enabled=False):
                 result = client.invoke(
                     [SystemMessage(content=system + "\n" + instruction), HumanMessage(content=content)]
