@@ -241,6 +241,11 @@ def local_report(job, motion):
         "仅分析画面中人体的二维运动，板型和专项来自自述，未检测雪板、雪痕、真实刃角或足底压力。",
         "分数描述本段动作的一致性，不代表技术等级或 CASI、AASI 考核结果。跟拍、变速和遮挡会影响测量。",
     ]
+    if summary.get("full_frame_valid") is not None:
+        limits.append(
+            "原片中滑手较远，已从原始分辨率自动取景。骨架回放为局部画面，"
+            "导出坐标仍相对原片。请对照原片检查是否跟对人，遮挡和失去目标的帧不计分。"
+        )
     if card["reason"]:
         limits.append(card["reason"])
     if flexion:

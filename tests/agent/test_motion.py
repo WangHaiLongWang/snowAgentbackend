@@ -274,6 +274,105 @@ def test_template_owner_comparison_revocation(api, client, local_worker, databas
     assert len(list(database.config.media.iterdir())) == 4
 
 
+def test_retry_retained_motion_is_private_local_and_does_not_renew_media(
+    api, client, local_worker, database, fake
+):
+    original = post(client, use_mimo="true", focus="搓雪小回转")
+    endpoint = original + "/retry-motion"
+    body = {"allow_local_analysis": True}
+    assert client.post(endpoint, json=body).status_code == 409
+
+    def reject(*args):
+        raise Reshoot("远景下肢证据不足")
+
+    local_worker.motion_processor = reject
+    assert local_worker.run_once()
+    prior = client.get(original).json()
+    assert prior["status"] == "needs_reshoot"
+    assert visit(api).post(endpoint, json=body).status_code == 404
+    assert client.post(endpoint, json={"allow_local_analysis": False}).status_code == 403
+    assert client.post(endpoint, json={**body, "use_mimo": True}).status_code == 422
+    assert client.post(endpoint, json={}).status_code == 422
+    response = client.post(endpoint, json=body)
+    assert response.status_code == 202, response.text
+    new = response.json()
+    assert not new["use_mimo"] and new["analysis_mode"] == "motion"
+    for key in (
+        "focus",
+        "ski_type",
+        "skill_level",
+        "discipline",
+        "stance",
+        "camera_view",
+        "media_expires_at",
+    ):
+        assert new[key] == prior[key]
+    retry = API + "/analyses/" + new["analysis_id"]
+    assert retry != original and client.get(original).json() == prior
+    assert client.post(endpoint, json=body).json()["analysis_id"] == new["analysis_id"]
+    assert len(list(database.config.media.iterdir())) == 2
+    assert client.get(retry + "/media").content == client.get(original + "/media").content
+    assert client.delete(original).status_code == 202
+    assert client.post(endpoint, json=body).status_code == 404
+    local_worker.cleanup()
+    local_worker.motion_processor = local_pipeline
+    assert local_worker.run_once()
+    assert client.get(retry).json()["status"] == "succeeded" and not fake.calls
+
+
+def test_expired_motion_cannot_be_retried(client, local_worker, database):
+    original = post(client)
+    with database.write() as db:
+        job = db.get(Analysis, original.split("/")[-1])
+        job.status, job.media_expires_at = "needs_reshoot", time.time() - 1
+    assert (
+        client.post(original + "/retry-motion", json={"allow_local_analysis": True}).status_code == 410
+    )
+    assert len(list(database.config.media.iterdir())) == 1
+
+
+@pytest.mark.parametrize("mode,interference", [("motion", False), ("coach", False), ("motion", True)])
+def test_only_distant_local_clip_retries_once_and_keeps_ambiguities(
+    monkeypatch, tmp_path, mode, interference
+):
+    from coach.media import motion
+
+    calls, stages = [], []
+    job = SimpleNamespace(**{**vars(JOB), "analysis_mode": mode})
+    conflict = set(range(10)) if interference else {2}
+
+    def run(*args, **kwargs):
+        calls.append(kwargs)
+        rows = samples()
+        for i, r in enumerate(rows):
+            if i in conflict:
+                r.update(status="multiple", angles={})
+            elif "multiple" not in kwargs:
+                r.update(status="partial", angles={})
+        return rows, INFO, [], 30
+
+    monkeypatch.setattr(motion, "_pass", run)
+    args = (
+        tmp_path / "input.mp4",
+        tmp_path / "out.mp4",
+        job,
+        None,
+        stages.append,
+        lambda: None,
+        lambda p: None,
+    )
+    if mode == "coach" or interference:
+        with pytest.raises(Reshoot, match="多位" if interference else "下肢"):
+            motion.process_motion(*args)
+        assert len(calls) == 1
+    else:
+        result = motion.process_motion(*args)
+        assert calls == [{"cloud": False}, {"multiple": conflict}]
+        assert result.summary["full_frame_valid"] == 0 and result.summary["valid_frames"] == 159
+        assert stages == ["pose", "refocus", "scoring"]
+        assert any("取景" in line for line in local_report(job, result)["limitations"])
+
+
 def test_expiration_and_failure_clean_both_artifacts(client, local_worker, database):
     path = post(client)
     local_worker.run_once()
@@ -337,7 +436,9 @@ def test_cloud_with_joint_analysis_still_needs_review_and_consent(client, local_
             {"frame_id": f"f{n:02d}", "t_ms": r["t_ms"], "angles_2d_deg": r["angles"]}
             for n, r in enumerate(frames, 1)
         ]
-        motion.evidence = Evidence(8000, "fused", 1.0, records, [(r["frame_id"], b"test") for r in records])
+        motion.evidence = Evidence(
+            8000, "fused", 1.0, records, [(r["frame_id"], b"test") for r in records]
+        )
         return motion
 
     local_worker.motion_processor = merged
@@ -366,7 +467,8 @@ def test_local_report_follow_up_does_not_share_raw_points(client, local_worker, 
     aid = path.split("/")[-1]
     cid = client.post(API + "/conversations", json={"analysis_id": aid}).json()["conversation_id"]
     answer = client.post(
-        f"{API}/conversations/{cid}/messages", json={"message": "节奏分怎么解释？", "finding_id": "obs_1"}
+        f"{API}/conversations/{cid}/messages",
+        json={"message": "节奏分怎么解释？", "finding_id": "obs_1"},
     )
     assert answer.status_code == 200
     assert len(answer.json()["citations"][0]["times_ms"]) >= 2

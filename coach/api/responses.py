@@ -198,6 +198,7 @@ class MotionSummary(BaseModel):
     source_frames: int
     sampled_frames: int
     valid_frames: int
+    full_frame_valid: int | None = None
     coverage: float
     mean_quality: float
     frame_counts: dict[str, int]

@@ -1050,6 +1050,82 @@
         ]
       }
     },
+    "/api/agent/v2/analyses/{aid}/retry-motion": {
+      "post": {
+        "summary": "Retry Motion",
+        "operationId": "retry_motion_api_agent_v2_analyses__aid__retry_motion_post",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryMotionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request rejected or service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Guest": [],
+            "CSRF": []
+          }
+        ]
+      }
+    },
     "/api/agent/v2/analyses/{aid}/media": {
       "get": {
         "summary": "Media",
@@ -2509,6 +2585,17 @@
             "type": "integer",
             "title": "Valid Frames"
           },
+          "full_frame_valid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Frame Valid"
+          },
           "coverage": {
             "type": "number",
             "title": "Coverage"
@@ -2860,6 +2947,20 @@
           "citations"
         ],
         "title": "Reply"
+      },
+      "RetryMotionInput": {
+        "properties": {
+          "allow_local_analysis": {
+            "type": "boolean",
+            "title": "Allow Local Analysis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "allow_local_analysis"
+        ],
+        "title": "RetryMotionInput"
       },
       "SessionInfo": {
         "properties": {

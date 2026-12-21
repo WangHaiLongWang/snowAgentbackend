@@ -41,23 +41,34 @@ def as_ms(pts, time_base):
     return round(pts * time_base * 1000)
 
 
-def orient(frame):
+def oriented_pixels(frame):
+    """Return display-oriented pixels before any downsampling."""
     image = frame.to_ndarray(format="bgr24")
     rotation = int(frame.rotation) % 360
     if rotation not in (0, 90, 180, 270):
         raise invalid_video("视频旋转方向不受支持，请先转正")
     if rotation:
         image = np.ascontiguousarray(np.rot90(image, rotation // 90))
+    return image
+
+
+def prepare(image):
+    """Limit detector input size without enlarging the measured subject."""
     h, w = image.shape[:2]
     scale = min(1, 720 / max(h, w))
-    image = cv2.resize(
-        image, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA
-    )
+    if scale < 1:
+        image = cv2.resize(
+            image, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA
+        )
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     sharpness = float(cv2.Laplacian(gray, cv2.CV_32F).var()) if gray.std() >= 8 else 0
     if gray.mean() < 14 or gray.mean() > 248:
         sharpness = 0
     return image, sharpness
+
+
+def orient(frame):
+    return prepare(oriented_pixels(frame))
 
 
 def encode(frame, t_ms):

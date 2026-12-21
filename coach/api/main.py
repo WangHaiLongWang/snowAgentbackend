@@ -30,6 +30,7 @@ from coach.domain.contracts import (
     Discipline,
     NewConversation,
     PlanInput,
+    RetryMotionInput,
     SkiType,
     TemplateInput,
     UploadInput,
@@ -262,6 +263,10 @@ def create_app(database=None, gateway=None):
     @app.get(API + "/analyses/{aid}/report")
     def report(owner: Owner, aid: str):
         return coach.analyses.report(owner, aid)
+
+    @app.post(API + "/analyses/{aid}/retry-motion", status_code=202, response_model=out.Analysis)
+    def retry_motion(owner: Owner, aid: str, body: RetryMotionInput, key: Key):
+        return coach.analyses.retry_motion(owner, aid, body, key)
 
     @app.get(API + "/analyses/{aid}/media")
     def media(owner: Owner, aid: str):

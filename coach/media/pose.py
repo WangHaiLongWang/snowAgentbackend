@@ -9,6 +9,9 @@ import cv2
 from coach.domain.contracts import CoachError
 from coach.media.video import Frame, Reshoot
 
+MIN_BODY_PIXELS = 90
+MIN_BODY_FRACTION = 0.18
+
 JOINTS = {
     "left_knee": (23, 25, 27),
     "right_knee": (24, 26, 28),
@@ -61,6 +64,10 @@ class Observation:
         return self.usable and any(k.endswith("_knee") for k in self.angles)
 
 
+def too_small(span, height):
+    return span < MIN_BODY_FRACTION or span * height < MIN_BODY_PIXELS
+
+
 def observation(frame, points):
     row = Observation(frame)
     if len(points) < 33:
@@ -75,7 +82,7 @@ def observation(frame, points):
         return row
     xs, ys = [p["x"] for p in seen], [p["y"] for p in seen]
     height = max(ys) - min(ys)
-    if height < 0.18 or height * frame.height < 90:
+    if too_small(height, frame.height):
         return row
     row.box = (min(xs), min(ys), max(xs), max(ys))
     row.head = (sum(p["x"] for p in head) / len(head), sum(p["y"] for p in head) / len(head))
@@ -84,7 +91,7 @@ def observation(frame, points):
 
 
 @contextmanager
-def pose_session(config):
+def pose_session(config, *, independent=False):
     if not config.pose_ready:
         raise CoachError(503, "POSE_UNAVAILABLE", "姿态模型资源不可用，请联系服务维护人员")
     try:
@@ -93,7 +100,9 @@ def pose_session(config):
 
         options = vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(config.pose_file)),
-            running_mode=vision.RunningMode.VIDEO,
+            # A moving crop changes coordinate systems. Never propagate a previous
+            # pose in the old crop into the current measurement.
+            running_mode=vision.RunningMode.IMAGE if independent else vision.RunningMode.VIDEO,
             num_poses=3,
             min_pose_detection_confidence=0.5,
             min_tracking_confidence=0.5,
@@ -102,9 +111,8 @@ def pose_session(config):
 
             def detect(image, t_ms):
                 rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-                result = tracker.detect_for_video(
-                    mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), t_ms
-                )
+                frame = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                result = tracker.detect(frame) if independent else tracker.detect_for_video(frame, t_ms)
                 return [
                     [
                         {"x": p.x, "y": p.y, "visibility": p.visibility or 0, "presence": p.presence or 0}

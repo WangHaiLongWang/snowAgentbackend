@@ -106,6 +106,10 @@ class UploadInput(Skill):
         return self
 
 
+class RetryMotionInput(Contract):
+    allow_local_analysis: bool = Field(strict=True)
+
+
 class TemplateInput(Contract):
     name: str | None = Field(min_length=1, max_length=80)
 

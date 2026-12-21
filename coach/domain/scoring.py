@@ -13,6 +13,8 @@ from coach.media.kinematics import JOINTS
 from coach.media.video import Reshoot
 
 VERSION = "motion-1.0"
+MIN_COVERAGE = 0.35
+MIN_VALID = 10
 # Timing and projected direction changes are emphasised for short turns.
 WEIGHTS = {
     "turns": (25, 25, 30, 20),
@@ -208,23 +210,43 @@ def weighted(dims):
     return round(sum(d["score"] * d["weight"] for d in valid) / sum(d["weight"] for d in valid))
 
 
-def score_motion(rows, info, job):
-    valid = [r for r in rows if r["status"] == "valid"]
-    counts = Counter(r["status"] for r in rows)
-    if counts["multiple"] > max(3, len(rows) * 0.05):
-        raise Reshoot("多位滑行者同时出现，无法稳定区分目标。请裁剪为单人连续滑行。")
-    if len(valid) < 10:
-        raise Reshoot("没有足够清晰的下肢画面。请让单人全身、两腿和板身持续入镜。")
+def pose_coverage(rows, info):
+    if info.duration_ms <= 0:
+        return 0.0
     intervals = [
         min(150, (rows[i + 1]["t_ms"] if i + 1 < len(rows) else info.duration_ms) - r["t_ms"])
         for i, r in enumerate(rows)
     ]
-    coverage = round(
+    return round(
         sum(dt for dt, r in zip(intervals, rows, strict=True) if r["status"] == "valid") / info.duration_ms,
         3,
     )
-    if coverage < 0.35:
-        raise Reshoot("可识别的下肢画面不足，建议靠近主体，避免遮挡和片尾长时间出画。")
+
+
+def check_coverage(rows, info):
+    counts = Counter(r["status"] for r in rows)
+    if counts["multiple"] > max(3, len(rows) * 0.05):
+        raise Reshoot(
+            f"采样 {len(rows)} 帧，其中 {counts['multiple']} 帧检测到多位滑行者或重叠目标，无法稳定区分。"
+            "请在其他滑手进入前截取单人连续转弯，再上传。"
+        )
+    coverage = pose_coverage(rows, info)
+    return counts, coverage
+
+
+def score_motion(rows, info, job):
+    counts, coverage = check_coverage(rows, info)
+    valid = [r for r in rows if r["status"] == "valid"]
+    if len(valid) < MIN_VALID or coverage < MIN_COVERAGE:
+        reason = (
+            "画面模糊或过暗，请选光线充足、对焦清晰的片段。"
+            if counts["blurred"] > len(rows) / 2
+            else "请裁剪到单人近景，确保头部、膝、脚和雪板持续入镜，人物高度尽量占画面三分之一以上。"
+        )
+        raise Reshoot(
+            f"采样 {len(rows)} 帧，仅 {len(valid)} 帧能测量下肢，覆盖时长 {coverage:.1%}。"
+            f"至少需要 {MIN_VALID} 帧且覆盖 {MIN_COVERAGE:.0%} 的时长。{reason}"
+        )
     flexion = job.discipline in FLEXION
     segments = detect(rows, job.ski_type, job.camera_view, flexion=flexion)
     legs = fluctuations(rows, FEATURES[:4])

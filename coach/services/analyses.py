@@ -11,7 +11,7 @@ from pathlib import Path
 from sqlalchemy import delete, select, update
 
 from coach.config import MAX_UPLOAD
-from coach.domain.contracts import CoachError, conflict, invalid
+from coach.domain.contracts import CoachError, UploadInput, conflict, invalid
 from coach.models.gateway import unavailable
 from coach.services.chat import clear_messages
 from coach.services.common import (
@@ -171,18 +171,46 @@ class AnalysisService:
         self.database = database
         self.config = database.config
 
-    def upload(self, owner, stream, filename, args, key, legacy=False):
+    def retry_motion(self, owner, aid, body, key):
+        """Retry a retained, locally authorised clip without inheriting cloud options."""
+        with self.database.session() as db:
+            prior = owned(db, Analysis, owner, aid)
+            if prior.analysis_mode != "motion" or prior.status != "needs_reshoot":
+                raise conflict("仅可重试未能生成报告的本地骨架分析")
+            args = UploadInput(
+                analysis_mode="motion",
+                allow_local_analysis=body.allow_local_analysis,
+                ski_type=prior.ski_type,
+                skill_level=prior.skill_level,
+                discipline=prior.discipline,
+                focus=prior.focus,
+                stance=prior.stance,
+                camera_view=prior.camera_view,
+                previous_analysis_id=prior.previous_analysis_id,
+            )
+        path = self.media(owner, aid)
+        try:
+            source = path.open("rb")
+        except FileNotFoundError:
+            raise CoachError(410, "MEDIA_EXPIRED", "原片已过期，请重新上传") from None
+        with source:
+            return self.upload(owner, source, path.name, args, key, retry_of=aid)
+
+    def upload(self, owner, stream, filename, args, key, legacy=False, *, retry_of=None):
         allowed(self.config, args)
         media_key, sha = copy_upload(self.config, stream, filename)
         keep = False
         try:
             with self.database.write() as db:
+                fingerprint = {"args": args.model_dump(), "sha256": sha}
+                if retry_of:
+                    fingerprint["retry_of"] = retry_of
                 entry = reserve(
                     db,
                     owner,
                     "upload" if legacy else "analysis",
                     key,
-                    {"args": args.model_dump(), "sha256": sha},
+                    fingerprint,
                 )
                 if entry.resource_id:
                     return view(self.config, owned(db, Analysis, owner, entry.resource_id))
@@ -197,6 +225,14 @@ class AnalysisService:
                 if args.previous_analysis_id:
                     report_for(db, owner, args.previous_analysis_id)
                 now = time.time()
+                expiry = now + self.config.media_hours * 3600
+                if retry_of:
+                    # Recheck ownership after copying. The source can expire or be
+                    # revoked during I/O. Each job owns its own file, with no TTL extension.
+                    prior = owned(db, Analysis, owner, retry_of, True)
+                    if prior.media_key != filename or prior.media_expires_at <= now:
+                        raise CoachError(410, "MEDIA_EXPIRED", "原片已过期，请重新上传")
+                    expiry = min(expiry, prior.media_expires_at)
                 a = Analysis(
                     id=uid(),
                     owner_id=owner,
@@ -204,7 +240,7 @@ class AnalysisService:
                     updated_at=now,
                     next_run_at=now,
                     media_key=media_key,
-                    media_expires_at=now + self.config.media_hours * 3600,
+                    media_expires_at=expiry,
                     consent_at=now,
                     consent_version=("motion-summary-v1" if args.use_mimo else "motion-local-v1")
                     if args.analysis_mode == "motion"

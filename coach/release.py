@@ -52,6 +52,7 @@ def algorithm_hash():
         "media/evidence.py",
         "media/pose.py",
         "media/motion.py",
+        "media/focus.py",
         "media/kinematics.py",
         "domain/scoring.py",
         "domain/turns.py",
